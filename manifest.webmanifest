@@ -1,0 +1,38 @@
+{
+  "name": "忆刻 · 记忆训练室",
+  "short_name": "忆刻",
+  "description": "一间安静的记忆训练室。每天五分钟，用十二种短练习训练工作记忆、视觉空间、语言联想与专注速度。",
+  "lang": "zh-CN",
+  "start_url": "./index.html#/today",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F4F4F6",
+  "theme_color": "#F4F4F6",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
