@@ -4,7 +4,7 @@
 
 纯静态网页，无后端、无账号、无依赖。所有记录只保存在你自己浏览器的 localStorage 里。
 
-> 在线体验：`https://<你的用户名>.github.io/yike/`（开启 GitHub Pages 后可用）  
+> 在线体验：<https://blackcat-guo.github.io/yike/>  
 > 单文件版：`dist/忆刻.html` 双击即用，也可以拷到手机里离线打开。
 
 ---
