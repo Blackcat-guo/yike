@@ -139,7 +139,15 @@
     if (type === 'schulte') return (a.seconds || 999) < (b.seconds || 999);
     if (type === 'pairs') return (a.moves || 99) < (b.moves || 99) || ((a.moves || 99) === (b.moves || 99) && (a.seconds || 999) < (b.seconds || 999));
     if (type === 'words' || type === 'associates' || type === 'nback') return (a.accuracy || 0) > (b.accuracy || 0) + 0.0001;
-    if (type === 'stroop' || type === 'react') return (a.accuracy || 0) > (b.accuracy || 0) + 0.0001 || (Math.abs((a.accuracy || 0) - (b.accuracy || 0)) <= 0.0001 && (a.avgMs || 9999) < (b.avgMs || 9999));
+    if (type === 'react') {
+      // 速度成绩：正确率不低于 0.8 且有过命中才算有效样本，有效样本之间比平均反应
+      const aFast = (a.accuracy || 0) >= 0.8 && (a.avgMs || 0) > 0;
+      const bFast = (b.accuracy || 0) >= 0.8 && (b.avgMs || 0) > 0;
+      if (aFast && bFast) return (a.avgMs || 9999) < (b.avgMs || 9999);
+      if (aFast !== bFast) return aFast;
+      return (a.accuracy || 0) > (b.accuracy || 0) + 0.0001;
+    }
+    if (type === 'stroop') return (a.accuracy || 0) > (b.accuracy || 0) + 0.0001 || (Math.abs((a.accuracy || 0) - (b.accuracy || 0)) <= 0.0001 && (a.avgMs || 9999) < (b.avgMs || 9999));
     if (type === 'track') return (a.hits || 0) > (b.hits || 0);
     return (a.span || 0) > (b.span || 0);
   }
@@ -169,7 +177,13 @@
     if (type === 'nback') return { value: pct((best.accuracy || 0) * 100), display: Math.round((best.accuracy || 0) * 100) + '%', detail: '流转判断正确率' };
     if (type === 'pairs') return { value: pct(100 - Math.max(0, (best.moves || 0) - 6) * 4 - Math.max(0, (best.seconds || 0) - 35) * 0.35), display: (best.moves || 0) + ' 步', detail: '最少配对步数' };
     if (type === 'stroop') return { value: pct((best.accuracy || 0) * 100), display: Math.round((best.accuracy || 0) * 100) + '%', detail: '色彩冲突准确率' };
-    if (type === 'react') return { value: pct((best.accuracy || 0) * 100), display: Math.round((best.accuracy || 0) * 100) + '%', detail: '干扰反应正确率' };
+    if (type === 'react') {
+      const ms = best.avgMs || 0;
+      const acc = best.accuracy || 0;
+      if (!ms) return { value: 0, display: '—', detail: '还没有有效的速度记录' };
+      const speed = clamp(100 - Math.max(0, ms - 250) / 6, 0, 100);
+      return { value: pct(speed * (0.55 + 0.45 * acc)), display: ms + ' ms', detail: '平均反应 · 正确率 ' + Math.round(acc * 100) + '%' };
+    }
     if (type === 'track') return { value: pct(((best.hits || 0) / 22) * 100), display: (best.hits || 0) + ' 次', detail: '30 秒命中次数' };
     return { value: pct(100 - Math.max(0, (best.seconds || 0) - 25) * 2.2), display: (best.seconds || 0) + ' 秒', detail: '最快完成时间' };
   }

@@ -300,6 +300,7 @@
     canvas.style.height = window.innerHeight + 'px';
     document.body.appendChild(canvas);
     const ctx = canvas.getContext('2d');
+    if (!ctx) return;
     ctx.scale(dpr, dpr);
     const colors = ['#5b5ce2', '#2f8bff', '#20b573', '#e99a21', '#ee6b52', '#8f92ff'];
     const cx = window.innerWidth / 2;

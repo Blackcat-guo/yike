@@ -82,9 +82,9 @@
     },
     react: {
       id: 'react', name: '反应闪击', tag: '专注速度', cat: 'focus',
-      short: '绿点就点，红叉别动；越到后面越快。',
+      short: '绿点就点，红叉别动；按毫秒计时，越快越好。',
       description: '绿点或红叉会毫无预告地出现。前段宽容，后段窗口收紧、红叉变多，你要在越来越短的时间里分辨该动还是该忍。它训练的是抑制冲动与快速应答之间的平衡。',
-      intro: ['绿点出现：尽快点一下', '红叉出现：不要点', '三档提速：热身 → 加速 → 冲刺'],
+      intro: ['绿点出现：尽快点一下', '红叉出现：不要点', '三档提速，成绩按平均毫秒计'],
       accent: '#e2952a', tint: '#fcf1e1', icon: 'i-zap', unit: '次', level: '基础', seconds: 75
     },
     track: {
@@ -203,7 +203,7 @@
     { id: 'nback90', name: '心流判断', desc: '流转判断正确率 90%', icon: 'i-bolt' },
     { id: 'all12', name: '条条皆通', desc: '全部 ' + order.length + ' 个练习都留下记录', icon: 'i-trend' },
     { id: 'stroop90', name: '心无旁骛', desc: '色彩迷阵正确率 90%', icon: 'i-palette' },
-    { id: 'reactFast', name: '电光石火', desc: '反应平均 0.4 秒以内', icon: 'i-zap' },
+    { id: 'reactFast', name: '电光石火', desc: '平均反应 400 ms 以内', icon: 'i-zap' },
     { id: 'track20', name: '目不转睛', desc: '目光追踪命中 20 次', icon: 'i-crosshair' },
     { id: 'sessions20', name: '习惯成形', desc: '累计完成 20 次训练', icon: 'i-trend' }
   ];

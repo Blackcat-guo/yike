@@ -977,22 +977,114 @@
     const ctl = current.ctl;
     const TOTAL = REACT_STAGES.reduce((sum, st) => sum + st.count, 0);
     let index = 0, correctCount = 0, hits = 0, falseAlarms = 0, goTimes = [], done = false;
-    let noGoRate = REACT_STAGES[0].noGo;
+    let noGoRate = REACT_STAGES[0].noGo, baseRate = REACT_STAGES[0].noGo;
+    let armed = false, resolved = false, shownAt = 0, isGo = true;
+
+    // 计时用 performance.now（亚毫秒且单调），旧环境退回 Date.now
+    const clock = (window.performance && typeof window.performance.now === 'function')
+      ? function () { return window.performance.now(); }
+      : function () { return Date.now(); };
+    // 下一帧回调：等 cue 真正上屏后才开始计时
+    const nextFrame = typeof window.requestAnimationFrame === 'function'
+      ? function (fn) { window.requestAnimationFrame(fn); }
+      : function (fn) { ctl.timeout(fn, 16); };
+
+    // 速度分：250 ms 记满分、850 ms 归零，再按正确率折算；与 store.skillOf('react') 同口径
+    function speedScore(ms, accuracy) {
+      const speed = Math.max(0, Math.min(100, 100 - Math.max(0, ms - 250) / 6));
+      return Math.max(0, Math.min(100, Math.round(speed * (0.55 + 0.45 * accuracy))));
+    }
+
+    // 骨架只建一次：每回合只改文字和 cue，避免整块 innerHTML 重建带来的布局与绘制延迟
+    const body = $('#drillBody');
+    body.innerHTML = '';
+    const wrap = document.createElement('div');
+    wrap.className = 'react-stage';
+    const stageEl = document.createElement('p');
+    stageEl.className = 'stage-status';
+    const subEl = document.createElement('p');
+    subEl.className = 'stage-sub';
+    const field = document.createElement('div');
+    field.className = 'react-field';
+    field.id = 'rcField';
+    field.setAttribute('role', 'button');
+    field.setAttribute('tabindex', '0');
+    field.setAttribute('aria-label', '反应区：绿点出现时点一下，或按空格、回车');
+    const slot = document.createElement('span');
+    slot.className = 'react-slot';
+    const wait = document.createElement('span');
+    wait.className = 'react-wait';
+    wait.textContent = '准备好…';
+    const cueEl = document.createElement('span');
+    cueEl.className = 'react-cue';
+    const feedback = document.createElement('p');
+    feedback.className = 'react-feedback';
+    feedback.id = 'rcFeedback';
+    feedback.setAttribute('aria-live', 'polite');
+    slot.appendChild(wait);
+    field.appendChild(slot);
+    wrap.appendChild(stageEl);
+    wrap.appendChild(subEl);
+    wrap.appendChild(field);
+    wrap.appendChild(feedback);
+    body.appendChild(wrap);
 
     function finish() {
       if (done) return;
       done = true;
       const accuracy = correctCount / TOTAL;
-      const avgMs = goTimes.length ? Math.round(goTimes.reduce((a, b) => a + b, 0) / goTimes.length) : 0;
+      const avgMs = goTimes.length ? Math.round(goTimes.reduce(function (a, b) { return a + b; }, 0) / goTimes.length) : 0;
+      // 一次都没命中时平均反应没有意义，按最慢计分，避免空记录拿到高分
       finishGame('react', {
-        score: Math.max(0, Math.min(100, Math.round(accuracy * 100))),
+        score: speedScore(avgMs || 850, accuracy),
         metric: { accuracy: Math.round(accuracy * 1000) / 1000, trials: TOTAL, hits, avgMs, falseAlarms },
         details: [
-          { label: '正确率', value: pct(accuracy) },
-          { label: '平均反应', value: avgMs ? (avgMs / 1000).toFixed(2) + ' 秒' : '—' },
+          { label: '平均反应', value: avgMs ? avgMs + ' ms' : '—' },
+          { label: '正确率', value: Math.round(accuracy * 100) + '%' },
           { label: '误点红叉', value: falseAlarms + ' 次' }
         ]
       });
+    }
+
+    // 自适应只作用于红叉比例：忍住了就多给红叉，误点或漏点就退一档
+    function resolve(ok, text, kind, wasNoGo) {
+      if (resolved) return;
+      resolved = true;
+      armed = false;
+      field.classList.remove('is-live');
+      if (ok) correctCount += 1;
+      if (!ok) noGoRate = Math.max(baseRate - 0.1, noGoRate - 0.08);
+      else if (wasNoGo) noGoRate = Math.min(baseRate + 0.15, noGoRate + 0.06);
+      feedback.className = 'react-feedback ' + kind;
+      feedback.textContent = text;
+      // 立即收回信号，避免命中后绿点仍停留，也被下一回合的连点误撞
+      slot.textContent = '';
+      slot.appendChild(wait);
+      ctl.timeout(nextTrial, 460);
+    }
+
+    function tap() {
+      if (current.phase !== 'playing' || resolved) return;
+      if (!armed) {
+        feedback.className = 'react-feedback bad';
+        feedback.textContent = '还没出现呢，等它出来再动。';
+        return;
+      }
+      if (isGo) {
+        const rt = Math.max(0, Math.round(clock() - shownAt));
+        goTimes.push(rt);
+        hits += 1;
+        field.classList.add('is-hit');
+        ui.haptic(6);
+        ui.sound.match();
+        resolve(true, '命中 ' + rt + ' ms。', 'good', false);
+      } else {
+        falseAlarms += 1;
+        field.classList.add('is-err');
+        ui.haptic([14, 22, 14]);
+        ui.sound.wrong();
+        resolve(false, '红叉不该点。', 'bad', true);
+      }
     }
 
     function nextTrial() {
@@ -1001,82 +1093,62 @@
       const i = index;
       index += 1;
       const seg = reactStageOf(i);
-      const WINDOW = seg.stage.window;
-      const base = seg.stage.noGo;
-      if (seg.offset === 0) noGoRate = base;
-      const isGo = Math.random() >= noGoRate;
+      const windowMs = seg.stage.window;
+      baseRate = seg.stage.noGo;
+      if (seg.offset === 0) noGoRate = baseRate;
+      isGo = Math.random() >= noGoRate;
+      armed = false;
+      resolved = false;
+      field.className = 'react-field';
+      slot.textContent = '';
+      slot.appendChild(wait);
+      feedback.className = 'react-feedback';
+      feedback.textContent = '';
+      stageEl.textContent = '';
+      const nameEl = document.createElement('strong');
+      nameEl.textContent = seg.stage.name;
+      stageEl.appendChild(nameEl);
+      stageEl.appendChild(document.createTextNode(' · 绿点就点，红叉别动'));
+      subEl.textContent = '反应窗口 ' + windowMs + ' ms · 等它出现，不要提前点';
       setHeader('第 ' + (i + 1) + ' / ' + TOTAL + ' 回合 · ' + seg.stage.name, (i / TOTAL) * 100);
-      $('#drillBody').innerHTML =
-        '<div class="react-stage">' +
-          '<p class="stage-status"><strong>' + seg.stage.name + '</strong> · 绿点就点，红叉别动</p>' +
-          '<p class="stage-sub">反应窗口 ' + (WINDOW / 1000).toFixed(1) + ' 秒 · 等它出现，不要提前点</p>' +
-          '<div class="react-field" id="rcField" role="button" tabindex="0" aria-label="反应区：绿点出现时点一下，或按空格、回车"><span class="react-wait">准备好…</span></div>' +
-          '<p class="react-feedback" id="rcFeedback" aria-live="polite"></p>' +
-        '</div>';
-      const field = $('#rcField');
-      const feedback = $('#rcFeedback');
-      let armed = false, resolved = false, shownAt = 0;
-
-      function tap() {
-        if (current.phase !== 'playing' || resolved) return;
-        if (!armed) {
-          feedback.className = 'react-feedback bad';
-          feedback.textContent = '还没出现呢，耐心等一等。';
-          return;
-        }
-        if (isGo) {
-          const rt = Math.min(WINDOW, Date.now() - shownAt);
-          goTimes.push(rt);
-          hits += 1;
-          field.classList.add('is-hit');
-          ui.haptic(6);
-          ui.sound.match();
-          resolve(true, '命中 ' + (rt / 1000).toFixed(2) + ' 秒。', 'good', false);
-        } else {
-          falseAlarms += 1;
-          field.classList.add('is-err');
-          ui.haptic([14, 22, 14]);
-          ui.sound.wrong();
-          resolve(false, '红叉不该点。', 'bad', true);
-        }
-      }
-
-      // 自适应：忍住了就多给点红叉，误点或漏点就退一点难度
-      function resolve(ok, text, kind, wasNoGo) {
-        if (resolved) return;
-        resolved = true;
-        if (ok) correctCount += 1;
-        if (!ok) noGoRate = Math.max(base - 0.1, noGoRate - 0.08);
-        else if (wasNoGo) noGoRate = Math.min(base + 0.15, noGoRate + 0.06);
-        feedback.className = 'react-feedback ' + kind;
-        feedback.textContent = text;
-        ctl.timeout(nextTrial, 520);
-      }
-
-      field.addEventListener('click', tap);
-      setKeyHandler((e) => {
-        if (e.key === ' ' || e.key === 'Spacebar' || e.key === 'Enter') {
-          e.preventDefault();
-          tap();
-        }
-      });
 
       const delay = 620 + Math.random() * 1100;
-      ctl.timeout(() => {
+      ctl.timeout(function () {
         if (resolved || done) return;
-        armed = true;
-        shownAt = Date.now();
-        field.innerHTML = '<span class="react-cue ' + (isGo ? 'is-go' : 'is-no') + '">' + (isGo ? '' : icon('i-close')) + '</span>';
+        if (isGo) {
+          cueEl.className = 'react-cue is-go';
+          cueEl.textContent = '';
+        } else {
+          cueEl.className = 'react-cue is-no';
+          cueEl.textContent = '✕';
+        }
+        slot.textContent = '';
+        slot.appendChild(cueEl);
         field.classList.add('is-live');
-        ctl.timeout(() => {
+        nextFrame(function () {
+          if (resolved || done) return;
+          armed = true;
+          shownAt = clock();
+        });
+        ctl.timeout(function () {
           if (resolved) return;
           armed = false;
           field.classList.remove('is-live');
           if (isGo) resolve(false, '这次没赶上，绿点要点一下。', 'bad', false);
           else resolve(true, '很好，忍住了。', 'good', true);
-        }, WINDOW);
+        }, windowMs);
       }, delay);
     }
+
+    // 监听只绑一次：pointerdown 比 click 少一层合成点击等待
+    if (window.PointerEvent) field.addEventListener('pointerdown', tap);
+    else field.addEventListener('click', tap);
+    setKeyHandler(function (e) {
+      if (e.key === ' ' || e.key === 'Spacebar' || e.key === 'Enter') {
+        e.preventDefault();
+        tap();
+      }
+    });
 
     nextTrial();
   }

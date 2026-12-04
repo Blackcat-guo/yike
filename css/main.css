@@ -1699,3 +1699,13 @@ html[data-theme="dark"] button.skill-row:hover { background: rgba(255, 255, 255,
   .chip--ghost { width: 100%; justify-content: center; }
   .reco-copy h3 { font-size: 14.5px; }
 }
+
+/* ---------- 1.4 · 反应闪击按毫秒计时（去入场动画、稳定占位、触摸免延迟） ---------- */
+.react-field { touch-action: manipulation; }
+.react-slot { display: grid; place-items: center; min-height: 96px; }
+.react-cue { animation: none; }
+.react-cue.is-no { font-size: 34px; font-weight: 600; line-height: 1; }
+@media (max-width: 900px) {
+  .react-slot { min-height: 80px; }
+  .react-cue.is-no { font-size: 30px; }
+}

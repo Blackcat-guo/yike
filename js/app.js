@@ -48,7 +48,8 @@
     if (type === 'pattern') return (b.span || 0) + ' 步';
     if (type === 'spatial') return (b.span || 0) + ' 格';
     if (type === 'words' || type === 'associates' || type === 'nback') return Math.round((b.accuracy || 0) * 100) + '%';
-    if (type === 'stroop' || type === 'react') return Math.round((b.accuracy || 0) * 100) + '%';
+    if (type === 'stroop') return Math.round((b.accuracy || 0) * 100) + '%';
+    if (type === 'react') return b.avgMs ? b.avgMs + ' ms' : '—';
     if (type === 'track') return (b.hits || 0) + ' 次';
     if (type === 'pairs') return (b.moves || 0) + ' 步';
     return (b.seconds || 0) + ' 秒';
@@ -825,8 +826,8 @@
     render();
     const bootEl = $('#boot');
     if (bootEl) {
-      setTimeout(() => bootEl.classList.add('is-gone'), 260);
-      setTimeout(() => bootEl.remove(), 760);
+      setTimeout(() => bootEl.classList.add('is-gone'), 120);
+      setTimeout(() => bootEl.remove(), 560);
     }
   }
 
