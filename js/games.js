@@ -109,12 +109,14 @@
   }
 
   function startGame(type) {
+    const startedEx = Yike.data.exercises[type];
     current.phase = 'playing';
     current.startedAt = Date.now();
     if (current.ctl) current.ctl.dispose();
     current.ctl = makeCtl();
     clearKeyHandler();
     setHeader('准备', 0);
+    if (startedEx) ui.announce(startedEx.name + ' 开始训练');
     if (type === 'digit') startDigit('forward');
     else if (type === 'reverse') startDigit('reverse');
     else if (type === 'pattern') startPattern();
@@ -954,11 +956,28 @@
   }
 
   // ---------------- react ----------------
+  // 三档难度：热身（宽容）→ 加速（收紧窗口）→ 冲刺（最短窗口 + 更多红叉）
+  const REACT_STAGES = [
+    { name: '热身', count: 7, window: 1100, noGo: 0.25 },
+    { name: '加速', count: 7, window: 900, noGo: 0.35 },
+    { name: '冲刺', count: 6, window: 700, noGo: 0.45 }
+  ];
+
+  function reactStageOf(i) {
+    let acc = 0;
+    for (let s = 0; s < REACT_STAGES.length; s += 1) {
+      const from = acc;
+      acc += REACT_STAGES[s].count;
+      if (i < acc) return { stage: REACT_STAGES[s], offset: i - from };
+    }
+    return { stage: REACT_STAGES[REACT_STAGES.length - 1], offset: REACT_STAGES[REACT_STAGES.length - 1].count - 1 };
+  }
+
   function startReact() {
     const ctl = current.ctl;
-    const TOTAL = 20;
-    let index = 0, correctCount = 0, hits = 0, goTimes = [], done = false;
-    const WINDOW = 1050;
+    const TOTAL = REACT_STAGES.reduce((sum, st) => sum + st.count, 0);
+    let index = 0, correctCount = 0, hits = 0, falseAlarms = 0, goTimes = [], done = false;
+    let noGoRate = REACT_STAGES[0].noGo;
 
     function finish() {
       if (done) return;
@@ -967,11 +986,11 @@
       const avgMs = goTimes.length ? Math.round(goTimes.reduce((a, b) => a + b, 0) / goTimes.length) : 0;
       finishGame('react', {
         score: Math.max(0, Math.min(100, Math.round(accuracy * 100))),
-        metric: { accuracy: Math.round(accuracy * 1000) / 1000, trials: TOTAL, hits, avgMs },
+        metric: { accuracy: Math.round(accuracy * 1000) / 1000, trials: TOTAL, hits, avgMs, falseAlarms },
         details: [
-          { label: '正确回合', value: correctCount + ' / ' + TOTAL },
           { label: '正确率', value: pct(accuracy) },
-          { label: '平均反应', value: avgMs ? (avgMs / 1000).toFixed(2) + ' 秒' : '—' }
+          { label: '平均反应', value: avgMs ? (avgMs / 1000).toFixed(2) + ' 秒' : '—' },
+          { label: '误点红叉', value: falseAlarms + ' 次' }
         ]
       });
     }
@@ -981,29 +1000,24 @@
       if (index >= TOTAL) return finish();
       const i = index;
       index += 1;
-      const isGo = Math.random() < 0.7;
-      setHeader('第 ' + (i + 1) + ' / ' + TOTAL + ' 回合', (i / TOTAL) * 100);
+      const seg = reactStageOf(i);
+      const WINDOW = seg.stage.window;
+      const base = seg.stage.noGo;
+      if (seg.offset === 0) noGoRate = base;
+      const isGo = Math.random() >= noGoRate;
+      setHeader('第 ' + (i + 1) + ' / ' + TOTAL + ' 回合 · ' + seg.stage.name, (i / TOTAL) * 100);
       $('#drillBody').innerHTML =
         '<div class="react-stage">' +
-          '<p class="stage-status">绿点就点，红叉别动</p>' +
-          '<p class="stage-sub">等它出现，不要提前点</p>' +
-          '<div class="react-field" id="rcField"><span class="react-wait">准备好…</span></div>' +
-          '<p class="react-feedback" id="rcFeedback"></p>' +
+          '<p class="stage-status"><strong>' + seg.stage.name + '</strong> · 绿点就点，红叉别动</p>' +
+          '<p class="stage-sub">反应窗口 ' + (WINDOW / 1000).toFixed(1) + ' 秒 · 等它出现，不要提前点</p>' +
+          '<div class="react-field" id="rcField" role="button" tabindex="0" aria-label="反应区：绿点出现时点一下，或按空格、回车"><span class="react-wait">准备好…</span></div>' +
+          '<p class="react-feedback" id="rcFeedback" aria-live="polite"></p>' +
         '</div>';
       const field = $('#rcField');
       const feedback = $('#rcFeedback');
       let armed = false, resolved = false, shownAt = 0;
 
-      function resolve(ok, text, kind) {
-        if (resolved) return;
-        resolved = true;
-        if (ok) correctCount += 1;
-        feedback.className = 'react-feedback ' + kind;
-        feedback.textContent = text;
-        ctl.timeout(nextTrial, 520);
-      }
-
-      field.addEventListener('click', () => {
+      function tap() {
         if (current.phase !== 'playing' || resolved) return;
         if (!armed) {
           feedback.className = 'react-feedback bad';
@@ -1017,12 +1031,33 @@
           field.classList.add('is-hit');
           ui.haptic(6);
           ui.sound.match();
-          resolve(true, '命中 ' + (rt / 1000).toFixed(2) + ' 秒。', 'good');
+          resolve(true, '命中 ' + (rt / 1000).toFixed(2) + ' 秒。', 'good', false);
         } else {
+          falseAlarms += 1;
           field.classList.add('is-err');
           ui.haptic([14, 22, 14]);
           ui.sound.wrong();
-          resolve(false, '红叉不该点。', 'bad');
+          resolve(false, '红叉不该点。', 'bad', true);
+        }
+      }
+
+      // 自适应：忍住了就多给点红叉，误点或漏点就退一点难度
+      function resolve(ok, text, kind, wasNoGo) {
+        if (resolved) return;
+        resolved = true;
+        if (ok) correctCount += 1;
+        if (!ok) noGoRate = Math.max(base - 0.1, noGoRate - 0.08);
+        else if (wasNoGo) noGoRate = Math.min(base + 0.15, noGoRate + 0.06);
+        feedback.className = 'react-feedback ' + kind;
+        feedback.textContent = text;
+        ctl.timeout(nextTrial, 520);
+      }
+
+      field.addEventListener('click', tap);
+      setKeyHandler((e) => {
+        if (e.key === ' ' || e.key === 'Spacebar' || e.key === 'Enter') {
+          e.preventDefault();
+          tap();
         }
       });
 
@@ -1037,8 +1072,8 @@
           if (resolved) return;
           armed = false;
           field.classList.remove('is-live');
-          if (isGo) resolve(false, '这次没赶上，绿点要点一下。', 'bad');
-          else resolve(true, '很好，忍住了。', 'good');
+          if (isGo) resolve(false, '这次没赶上，绿点要点一下。', 'bad', false);
+          else resolve(true, '很好，忍住了。', 'good', true);
         }, WINDOW);
       }, delay);
     }

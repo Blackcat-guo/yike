@@ -4,6 +4,12 @@ const path = require('path');
 // 把多文件站点打包成单个自包含 HTML（可直接双击打开、可分享）
 let html = fs.readFileSync('index.html', 'utf8');
 
+// 0. 版本号：根目录 VERSION 是唯一来源，构建时写入 <meta name="yike-version">
+const version = fs.readFileSync('VERSION', 'utf8').trim();
+if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('VERSION 内容应为 x.y.z 形式的单行版本号');
+if (!html.includes('content="__YIKE_VERSION__"')) throw new Error('找不到版本占位 __YIKE_VERSION__');
+html = html.replace('content="__YIKE_VERSION__"', 'content="' + version + '"');
+
 // 1. 样式内联
 const css = fs.readFileSync('css/main.css', 'utf8');
 if (!html.includes('<link rel="stylesheet" href="css/main.css">')) throw new Error('找不到样式引用');

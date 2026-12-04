@@ -60,7 +60,7 @@
     schulte: { seconds: [0, 900], wrong: [0, 99] },
     nback: { accuracy: [0, 1], trials: [0, 60], hits: [0, 60] },
     stroop: { accuracy: [0, 1], trials: [0, 60], hits: [0, 60], avgMs: [0, 10000] },
-    react: { accuracy: [0, 1], trials: [0, 60], hits: [0, 60], avgMs: [0, 10000] },
+    react: { accuracy: [0, 1], trials: [0, 60], hits: [0, 60], avgMs: [0, 10000], falseAlarms: [0, 30] },
     track: { hits: [0, 300], misses: [0, 300], seconds: [0, 900] }
   };
 

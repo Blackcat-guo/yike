@@ -30,6 +30,15 @@
     return resolved;
   }
 
+  // ---------- version ----------
+  // 唯一来源：根目录 VERSION → 构建时替换为 <meta name="yike-version"> 的内容；未构建（仍是占位）显示 dev
+  function appVersion() {
+    const meta = document.querySelector('meta[name="yike-version"]');
+    const value = (meta && meta.getAttribute('content') || '').trim();
+    if (!value || value.indexOf('__') === 0) return 'dev';
+    return value;
+  }
+
   function exerciseName(type) { return Yike.data.exercises[type].name; }
 
   function metricText(type, value) {
@@ -558,7 +567,7 @@
           '<button class="settings-action danger" type="button" data-reset><span>' + icon('i-trash') + '清空全部记录</span><span class="chev">' + icon('i-chevron-right') + '</span></button>' +
         '</div>' +
         '<p class="settings-note">记录保存在当前浏览器。换设备或清理浏览器数据前，先导出一份备份，之后在这台或另一台设备上恢复。</p>' +
-        '<div class="settings-foot"><span class="shield">' + icon('i-shield') + '只在本机</span><span>忆刻 1.3</span></div>',
+        '<div class="settings-foot"><span class="shield">' + icon('i-shield') + '只在本机</span><span>忆刻 ' + esc(appVersion()) + '</span></div>',
       onMount(el, close) {
         $$('[data-setting]', el).forEach((input) => {
           input.addEventListener('change', () => {
@@ -627,13 +636,17 @@
     const reader = new FileReader();
     reader.onload = () => {
       const text = String(reader.result || '');
-      let count = 0;
+      let parsed = null;
       try {
-        const parsed = JSON.parse(text);
-        const list = Array.isArray(parsed) ? parsed : (parsed && parsed.sessions);
-        count = Array.isArray(list) ? list.length : 0;
-      } catch (err) { count = 0; }
-      if (!count) { ui.toast('文件里没有找到训练记录', 'i-info'); return; }
+        parsed = JSON.parse(text);
+      } catch (err) {
+        ui.toast('这不是忆刻备份：文件不是 JSON 格式', 'i-info');
+        return;
+      }
+      const list = Array.isArray(parsed) ? parsed : (parsed && parsed.sessions);
+      if (!Array.isArray(list)) { ui.toast('这不是忆刻备份：里面没有训练记录字段', 'i-info'); return; }
+      if (!list.length) { ui.toast('这份备份里没有训练记录，暂时不需要恢复', 'i-info'); return; }
+      const count = list.length;
       const current = store.sessionCount();
       ui.openOverlay({
         title: '从备份恢复？',
@@ -759,10 +772,19 @@
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
+  function announceRoute(focusMain) {
+    ui.announce('已切换到' + ROUTES[activeRoute] + '页');
+    if (focusMain) {
+      const main = $('#main');
+      if (main) { try { main.focus({ preventScroll: true }); } catch (err) { /* 老浏览器忽略 focus 参数 */ } }
+    }
+  }
+
   function navigate(route) {
     if (!ROUTES[route]) route = 'today';
     activeRoute = route;
     render();
+    announceRoute(false);
     try {
       const target = '#/' + route;
       if (location.hash !== target) history.pushState({ route: route }, '', target);
@@ -812,11 +834,13 @@
     const r = routeFromHash();
     if (r) activeRoute = r;
     render();
+    announceRoute(true);
   });
   window.addEventListener('popstate', () => {
     const r = routeFromHash();
     if (r) activeRoute = r;
     render();
+    announceRoute(true);
   });
 
   if (darkQuery) {
