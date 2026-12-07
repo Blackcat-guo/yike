@@ -86,12 +86,32 @@ node build-single.js
 # 输出 dist/忆刻.html
 ```
 
+## 部署到 Cloudflare Pages（连接 GitHub）
+
+仓库根目录就是站点根目录，没有依赖、没有构建步骤，连上 GitHub 就能发布，之后每次 `push` 自动重新部署。
+
+1. 把仓库推到 GitHub（本仓库 `blackcat-guo/yike`，生产分支 `main`）。
+2. 打开 Cloudflare Dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**，授权并选中这个仓库。
+3. 构建设置：
+   - **Framework preset**：`None`
+   - **Build command**：留空
+   - **Build output directory**：`/`
+4. **Save and Deploy**。完成后得到 `https://<项目名>.pages.dev`；之后向 `main` 推送会自动部署，其他分支和 PR 会各自生成预览地址。
+5. 自定义域名：项目 → **Custom domains** → **Set up a domain**，域名也托管在 Cloudflare 时可一键完成。
+
+仓库里的 `_headers` 会被 Pages 自动读取，用来加安全响应头（CSP、`nosniff`、`Referrer-Policy` 等）和缓存策略：入口页、`js/`、`css/` 每次都回源校验，图标缓存一天。站点本身不发任何网络请求，所以 CSP 的 `connect-src` 只放行同源。
+
+想把单文件版作为线上产物也可以：Build command 填 `node build-single.js && mkdir -p out && cp "dist/忆刻.html" out/index.html`，Build output directory 填 `out`，这样线上只有一个 HTML 文件。
+
+不想连 GitHub 时，也可以在本地直接上传：`npx wrangler pages deploy . --project-name yike`。
+
 ## 目录结构
 
 ```
 yike/
 ├── index.html            # 页面骨架与 SVG 图标 sprite
 ├── manifest.webmanifest  # PWA 清单
+├── _headers              # Cloudflare Pages 响应头（安全头 + 缓存）
 ├── css/main.css          # 全部样式（含深色与响应式）
 ├── js/
 │   ├── data.js           # 练习元数据、词库、成就定义、每日组合

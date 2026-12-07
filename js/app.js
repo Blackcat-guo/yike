@@ -52,6 +52,10 @@
     if (type === 'react') return b.avgMs ? b.avgMs + ' ms' : '—';
     if (type === 'track') return (b.hits || 0) + ' 次';
     if (type === 'pairs') return (b.moves || 0) + ' 步';
+    if (type === 'direction') return (b.span || 0) + ' 步';
+    if (type === 'color') return (b.span || 0) + ' 色';
+    if (type === 'chain') return (b.count || 0) + ' 词';
+    if (type === 'tone') return (b.count || 0) + ' 音';
     return (b.seconds || 0) + ' 秒';
   }
 
@@ -555,6 +559,8 @@
         '</div>' +
         '<div class="settings-group">' +
           row('sound', '音效', '轻音提示，可以在训练中随时关闭。', s.sound) +
+          '<div class="setting-row setting-row--stack"><div class="setting-copy"><strong>音效音量</strong><small>拖动滑块调整提示音大小。</small></div>' +
+          '<div class="volume-row"><input class="volume-range" type="range" min="0" max="100" step="5" value="' + Math.round((s.soundVolume == null ? 0.8 : s.soundVolume) * 100) + '" data-sound-volume aria-label="音效音量"><output class="volume-value" data-sound-value>' + Math.round((s.soundVolume == null ? 0.8 : s.soundVolume) * 100) + '%</output></div></div>' +
           row('haptics', '触感反馈', '支持的设备上，会有很轻的振动。', s.haptics) +
           row('reduceMotion', '减少动态效果', '关闭彩纸、环形和过渡动画。', s.reduceMotion) +
         '</div>' +
@@ -580,6 +586,20 @@
             if (key === 'reduceMotion') ui.toast(input.checked ? '已减少动态效果' : '已恢复动态效果');
           });
         });
+        const vol = $('[data-sound-volume]', el);
+        if (vol) {
+          const out = $('[data-sound-value]', el);
+          const sync = (commit) => {
+            const v = Math.max(0, Math.min(1, Number(vol.value) / 100));
+            if (out) out.textContent = Math.round(v * 100) + '%';
+            vol.style.setProperty('--vol', String(Math.round(v * 100)));
+            ui.sound.setVolume(v);
+            if (commit) store.updateSettings({ soundVolume: v });
+          };
+          vol.addEventListener('input', () => sync(false));
+          vol.addEventListener('change', () => { sync(true); ui.sound.tap(2); });
+          sync(false);
+        }
         $$('[data-theme-set]', el).forEach((btn) => {
           btn.addEventListener('click', () => {
             const choice = btn.dataset.themeSet;
@@ -823,6 +843,7 @@
     if (initial) activeRoute = initial;
     try { history.replaceState({ route: activeRoute }, '', '#/' + activeRoute); } catch (err) { /* ignore */ }
     ui.sound.setEnabled(store.state.settings.sound);
+    ui.sound.setVolume(store.state.settings.soundVolume);
     render();
     const bootEl = $('#boot');
     if (bootEl) {

@@ -64,6 +64,24 @@
     if (type === 'track') {
       return '<div class="' + cls + '" aria-hidden="true"><i class="tk-line"></i><i class="tk-dot"></i><i class="tk-dot tk-dot--b"></i></div>';
     }
+    if (type === 'direction') {
+      const arrows = [['up', 'i-arrow-up'], ['down', 'i-arrow-down'], ['left', 'i-arrow-left'], ['right', 'i-arrow-right']];
+      let s = '<div class="' + cls + '" aria-hidden="true">';
+      arrows.forEach((a, i) => { s += '<span class="dg-arrow' + (i === 0 ? ' on' : '') + '">' + icon(a[1]) + '</span>'; });
+      return s + '</div>';
+    }
+    if (type === 'tone') {
+      return '<div class="' + cls + '" aria-hidden="true"><i class="tn-wave on"></i><i class="tn-wave"></i><i class="tn-wave"></i></div>';
+    }
+    if (type === 'color') {
+      const hexes = ['#e5483d', '#d9a512', '#1f9d63', '#1ba7c9', '#2f6fe4'];
+      let s = '<div class="' + cls + '" aria-hidden="true">';
+      hexes.forEach((h, i) => { s += '<i class="' + (i === 2 ? 'on' : '') + '" style="background:' + h + '"></i>'; });
+      return s + '</div>';
+    }
+    if (type === 'chain') {
+      return '<div class="' + cls + '" aria-hidden="true"><span class="ch-a">灯塔</span><i>' + icon('i-link') + '</i><span class="ch-b">远山</span><i>' + icon('i-link') + '</i><span class="ch-c">潮汐</span></div>';
+    }
     return '<div class="' + cls + '" aria-hidden="true"><span>' + icon('i-sym-moon') + '</span><span>' + icon('i-sym-leaf') + '</span></div>';
   }
 
@@ -131,52 +149,176 @@
   }
 
   // ---------- sound ----------
+  // 轻量合成音效引擎：主增益 + 压缩器，全部走 WebAudio 时间轴调度。
+  // 任何一步不可用都静默降级，音效故障绝不影响训练主线。
   const sound = {
     ctx: null,
+    master: null,
     enabled: true,
+    volume: 0.8,
     ensure() {
+      if (this.ctx && this.master) return true;
       if (!this.ctx) {
         const C = window.AudioContext || window.webkitAudioContext;
         if (!C) return false;
         try { this.ctx = new C(); } catch (e) { return false; }
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      const ctx = this.ctx;
+      if (ctx.state === 'suspended' && ctx.resume) {
+        const p = ctx.resume();
+        if (p && p.catch) p.catch(() => {});
+      }
+      if (this.master) return true;
+      if (!ctx.createGain) return false;
+      try {
+        const g = ctx.createGain();
+        g.gain.value = this.gainValue();
+        let out = g;
+        if (ctx.createDynamicsCompressor) {
+          try {
+            const comp = ctx.createDynamicsCompressor();
+            const p = comp;
+            if (p.threshold) p.threshold.value = -18;
+            if (p.knee) p.knee.value = 24;
+            if (p.ratio) p.ratio.value = 6;
+            if (p.attack) p.attack.value = 0.003;
+            if (p.release) p.release.value = 0.22;
+            g.connect(comp);
+            out = comp;
+          } catch (e) {}
+        }
+        out.connect(ctx.destination);
+        this.master = g;
+      } catch (e) { return false; }
       return true;
     },
-    tone(freq, dur, type, vol) {
+    gainValue() {
+      const v = Number.isFinite(this.volume) ? Math.max(0, Math.min(1, this.volume)) : 0.8;
+      return Math.pow(v, 1.35) * 0.9;
+    },
+    applyVolume() {
+      if (this.master && this.master.gain) this.master.gain.value = this.gainValue();
+    },
+    // 单音：frequency 可滑向 opts.to；opts.when 为相对当前时间的秒数。
+    voice(freq, dur, opts) {
       if (!this.enabled) return;
+      this._tone(freq, dur, opts);
+    },
+    // 任务刺激音（音调记忆等以声音为题目，不受“音效”开关限制，仍遵循音量）。
+    stim(freq, dur, opts) {
+      this._tone(freq, dur, opts);
+    },
+    _tone(freq, dur, opts) {
+      opts = opts || {};
       if (!this.ensure()) return;
       const ctx = this.ctx;
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = type || 'sine';
-      o.frequency.value = freq;
-      const now = ctx.currentTime;
-      const v = vol == null ? 0.045 : vol;
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(v, now + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + (dur || 0.15));
-      o.connect(g).connect(ctx.destination);
-      o.start(now);
-      o.stop(now + (dur || 0.15) + 0.03);
+      if (!ctx.createOscillator || !ctx.createGain) return;
+      try {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        const t0 = (ctx.currentTime || 0) + (opts.when || 0);
+        const peak = 0.001 + (opts.gain == null ? 0.12 : opts.gain);
+        o.type = opts.type || 'sine';
+        if (o.frequency) {
+          o.frequency.setValueAtTime(freq, t0);
+          if (opts.to && o.frequency.exponentialRampToValueAtTime) {
+            o.frequency.exponentialRampToValueAtTime(opts.to, t0 + dur);
+          }
+        }
+        const attack = opts.attack || 0.008;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(peak, t0 + attack);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(g);
+        g.connect(this.master || ctx.destination);
+        o.start(t0);
+        o.stop(t0 + dur + 0.05);
+      } catch (e) {}
+    },
+    // 噪声：翻牌/落地的质感音，缺 createBuffer 时直接跳过。
+    noise(dur, opts) {
+      opts = opts || {};
+      if (!this.enabled || !this.ensure()) return;
+      const ctx = this.ctx;
+      if (!ctx.createBuffer || !ctx.createBufferSource) return;
+      try {
+        const rate = ctx.sampleRate || 44100;
+        const len = Math.max(1, Math.floor(rate * dur));
+        const buf = ctx.createBuffer(1, len, rate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const g = ctx.createGain();
+        const t0 = (ctx.currentTime || 0) + (opts.when || 0);
+        g.gain.setValueAtTime(opts.gain == null ? 0.1 : opts.gain, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        let out = src;
+        if (opts.filter && ctx.createBiquadFilter) {
+          const f = ctx.createBiquadFilter();
+          f.type = opts.filter;
+          f.frequency.value = opts.freq || 1200;
+          f.Q.value = opts.q || 0.8;
+          src.connect(f);
+          out = f;
+        }
+        out.connect(g);
+        g.connect(this.master || ctx.destination);
+        src.start(t0);
+      } catch (e) {}
     },
     tap(i) {
-      const base = 392;
       const scale = [0, 2, 4, 5, 7, 9, 11, 12, 14];
       const semis = scale[Math.abs(i || 0) % scale.length];
-      this.tone(base * Math.pow(2, semis / 12), 0.16, 'sine', 0.05);
+      const f = 392 * Math.pow(2, semis / 12);
+      this.voice(f, 0.16, { type: 'triangle', gain: 0.16 });
+      this.voice(f * 2, 0.07, { type: 'sine', gain: 0.05 });
     },
-    flip() { this.tone(520, 0.08, 'triangle', 0.03); },
+    flip() {
+      this.noise(0.07, { gain: 0.06, filter: 'highpass', freq: 1600 });
+      this.voice(540, 0.1, { type: 'triangle', gain: 0.1, to: 760 });
+    },
+    cue() { this.voice(880, 0.09, { type: 'sine', gain: 0.09 }); },
     correct() {
-      [523.25, 659.25, 783.99].forEach((f, i) => setTimeout(() => this.tone(f, 0.22, 'sine', 0.045), i * 85));
+      this.voice(659.25, 0.16, { type: 'sine', gain: 0.16 });
+      this.voice(987.77, 0.3, { type: 'sine', gain: 0.14, when: 0.08 });
+      this.voice(1318.51, 0.22, { type: 'sine', gain: 0.05, when: 0.14 });
     },
-    wrong() { this.tone(174, 0.18, 'triangle', 0.04); setTimeout(() => this.tone(146, 0.22, 'triangle', 0.035), 90); },
-    match() { this.tone(880, 0.14, 'sine', 0.04); setTimeout(() => this.tone(1174, 0.2, 'sine', 0.035), 80); },
+    wrong() {
+      this.voice(160, 0.2, { type: 'sawtooth', gain: 0.08, to: 96 });
+      this.voice(120, 0.26, { type: 'sine', gain: 0.14, when: 0.02, to: 80 });
+      this.noise(0.12, { gain: 0.05, filter: 'lowpass', freq: 420 });
+    },
+    match() {
+      this.voice(880, 0.14, { type: 'sine', gain: 0.15 });
+      this.voice(1174.66, 0.3, { type: 'sine', gain: 0.13, when: 0.07 });
+      this.voice(1760, 0.18, { type: 'sine', gain: 0.04, when: 0.1 });
+    },
+    start() {
+      [392, 523.25, 659.25].forEach((f, i) => this.voice(f, 0.14, { type: 'triangle', gain: 0.09, when: i * 0.06 }));
+    },
+    tick() { this.voice(1046.5, 0.06, { type: 'square', gain: 0.05 }); },
     complete() {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => this.tone(f, 0.45, 'sine', 0.04), i * 110));
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.voice(f, 0.34, { type: 'sine', gain: 0.13, when: i * 0.1 }));
+      [523.25, 659.25, 783.99].forEach((f) => this.voice(f, 0.55, { type: 'triangle', gain: 0.05, when: 0.42 }));
     },
-    setEnabled(v) { this.enabled = !!v; }
+    best() {
+      [783.99, 987.77, 1174.66, 1567.98].forEach((f, i) => this.voice(f, 0.2, { type: 'triangle', gain: 0.12, when: i * 0.09 }));
+      [1046.5, 1318.51, 1567.98].forEach((f) => this.voice(f, 0.7, { type: 'sine', gain: 0.06, when: 0.4 }));
+    },
+    setEnabled(v) { this.enabled = !!v; },
+    setVolume(v) {
+      const n = Number(v);
+      this.volume = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.8;
+      this.applyVolume();
+    },
+    unlock() { this.ensure(); }
   };
+
+  // 浏览器要求首次用户手势后才能出声：一次性解锁。
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+    document.addEventListener(ev, function () { sound.unlock(); }, { once: true, passive: true });
+  });
 
   function haptic(pattern) {
     if (!Yike.store.state.settings.haptics) return;

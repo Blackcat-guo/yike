@@ -93,10 +93,38 @@
       description: '一个光点会在场内不停换位置。用视线跟住它，在它停下时点中。30 秒里，既要快，又要控制住不乱点。',
       intro: ['光点会不断跳到新的位置', '点中光点得分，点空会扣分', '持续 30 秒，看你能跟住多少次'],
       accent: '#2a9dc0', tint: '#e8f5f9', icon: 'i-crosshair', unit: '次', level: '进阶', seconds: 45
+    },
+    direction: {
+      id: 'direction', name: '方向迷阵', tag: '工作记忆', cat: 'working',
+      short: '记住箭头亮起的顺序，按顺序指回来。',
+      description: '一排箭头会按顺序依次亮起。看清每一次的方向，等全部熄灭后，按同样的顺序依次指出来。方向越多，越容易在脑中打结。',
+      intro: ['箭头依次亮起，每个停留约 0.7 秒', '全部熄灭后，按相同顺序点击方向', '每答对一轮，箭头会变多一个'],
+      accent: '#5b5ce2', tint: '#eeeefe', icon: 'i-arrow-right', unit: '步', level: '基础', seconds: 90
+    },
+    color: {
+      id: 'color', name: '色块回声', tag: '视觉空间', cat: 'visual',
+      short: '记住色块亮起的顺序，再依次点回。',
+      description: '一排色块会按顺序依次亮起。记住它们出现的次序，熄灭后再按同样的次序逐个点回。颜色相近时，位置就是线索。',
+      intro: ['色块依次亮起，请看清顺序', '熄灭后，按相同顺序点击色块', '每答对一轮，序列会多一步'],
+      accent: '#2f8bff', tint: '#eaf3ff', icon: 'i-palette', unit: '步', level: '基础', seconds: 90
+    },
+    chain: {
+      id: 'chain', name: '词链回放', tag: '语言联想', cat: 'verbal',
+      short: '记住词语出现的顺序，再按序取回。',
+      description: '一组词语会按顺序依次出现。记住它们的先后，等全部消失后，从词盘中按顺序把每个词取回来。',
+      intro: ['词语依次出现，请记清先后', '消失后，从词盘中按顺序点击', '每答对一轮，词链会多一节'],
+      accent: '#e99a21', tint: '#fdf4e5', icon: 'i-link', unit: '词', level: '进阶', seconds: 100
+    },
+    tone: {
+      id: 'tone', name: '音调记忆', tag: '工作记忆', cat: 'working',
+      short: '记住音调响起的顺序，再依次点回。',
+      description: '一段音调会按顺序依次响起。靠耳朵记住每个音的高低，等安静下来后，按同样的顺序把音调逐个找回来。',
+      intro: ['音调依次响起，请听清顺序', '安静后，按相同顺序点击音阶', '每答对一轮，音链会多一个音'],
+      accent: '#4b6bd6', tint: '#edf0fd', icon: 'i-zap', unit: '音', level: '进阶', seconds: 90
     }
   };
 
-  const order = ['digit', 'reverse', 'nback', 'pattern', 'spatial', 'pairs', 'words', 'associates', 'schulte', 'stroop', 'react', 'track'];
+  const order = ['digit', 'reverse', 'nback', 'direction', 'tone', 'pattern', 'spatial', 'color', 'pairs', 'words', 'associates', 'chain', 'schulte', 'stroop', 'react', 'track'];
   const catOrder = ['working', 'visual', 'verbal', 'focus'];
 
   function dayIndex(d) {
@@ -205,7 +233,18 @@
     { id: 'stroop90', name: '心无旁骛', desc: '色彩迷阵正确率 90%', icon: 'i-palette' },
     { id: 'reactFast', name: '电光石火', desc: '平均反应 400 ms 以内', icon: 'i-zap' },
     { id: 'track20', name: '目不转睛', desc: '目光追踪命中 20 次', icon: 'i-crosshair' },
-    { id: 'sessions20', name: '习惯成形', desc: '累计完成 20 次训练', icon: 'i-trend' }
+    { id: 'sessions20', name: '习惯成形', desc: '累计完成 20 次训练', icon: 'i-trend' },
+    { id: 'hardFirst', name: '挑战起步', desc: '在挑战难度下完成第一次训练', icon: 'i-bolt' },
+    { id: 'hardFive', name: '高难尝试', desc: '5 种练习在挑战难度下留下记录', icon: 'i-flame' },
+    { id: 'levelBroad', name: '三档走遍', desc: '简单、标准、挑战三档都练过', icon: 'i-layers' },
+    { id: 'dir7', name: '七向迷阵', desc: '方向迷阵达到 7 步', icon: 'i-arrow-right' },
+    { id: 'col7', name: '七色回声', desc: '色块回声达到 7 步', icon: 'i-palette' },
+    { id: 'chain6', name: '六词成链', desc: '词链回放达到 6 词', icon: 'i-link' },
+    { id: 'tone6', name: '六音成调', desc: '音调记忆达到 6 音', icon: 'i-zap' },
+    { id: 'newFour', name: '新技上手', desc: '4 个新练习都留下记录', icon: 'i-sparkle' },
+    { id: 'hardStroop', name: '高压专注', desc: '挑战难度色彩迷阵正确率 90%', icon: 'i-palette' },
+    { id: 'hardReact', name: '极限速度', desc: '挑战难度反应闪击 400 ms 内', icon: 'i-zap' },
+    { id: 'streak14', name: '半月之约', desc: '连续训练 14 天', icon: 'i-calendar' }
   ];
 
   const resultLines = [
@@ -214,6 +253,41 @@
     { min: 40, title: '正在建立连接。', copy: '不用追求一次到位。明天在相似的地方再走一遍，路会更深。' },
     { min: 0, title: '先热一热身。', copy: '今天的一次尝试已经留下痕迹。放轻松，从更短的序列重新开始。' }
   ];
+
+  // 难度档位：每个练习按 简单/标准/挑战 调整起步跨度、节奏与题量
+  const levels = {
+    easy: { id: 'easy', name: '简单', desc: '起步更短、节奏更从容' },
+    standard: { id: 'standard', name: '标准', desc: '保持日常节奏，稳步进步' },
+    hard: { id: 'hard', name: '挑战', desc: '更长的序列、更快的节奏' }
+  };
+  const LEVEL_IDS = ['easy', 'standard', 'hard'];
+
+  const diffs = {
+    digit:   { easy: { start: 3, perMs: 820, rounds: 5 }, standard: { start: 4, perMs: 720, rounds: 5 }, hard: { start: 5, perMs: 620, rounds: 6 } },
+    reverse:  { easy: { start: 3, perMs: 820, rounds: 5 }, standard: { start: 4, perMs: 720, rounds: 5 }, hard: { start: 5, perMs: 620, rounds: 6 } },
+    nback:    { easy: { total: 16, limitMs: 2600, sameRate: 0.25 }, standard: { total: 20, limitMs: 2100, sameRate: 0.32 }, hard: { total: 26, limitMs: 1700, sameRate: 0.42 } },
+    direction:{ easy: { start: 3, perMs: 800, rounds: 5 }, standard: { start: 3, perMs: 700, rounds: 5 }, hard: { start: 4, perMs: 580, rounds: 6 } },
+    tone:     { easy: { count: 3, perMs: 850, rounds: 4 }, standard: { count: 4, perMs: 750, rounds: 5 }, hard: { count: 5, perMs: 620, rounds: 6 } },
+    pattern:  { easy: { start: 3, perMs: 820, rounds: 5 }, standard: { start: 3, perMs: 760, rounds: 5 }, hard: { start: 4, perMs: 640, rounds: 6 } },
+    spatial:  { easy: { start: 3, baseMs: 1250, perCell: 130, rounds: 5 }, standard: { start: 3, baseMs: 1100, perCell: 110, rounds: 5 }, hard: { start: 4, baseMs: 950, perCell: 95, rounds: 6 } },
+    color:    { easy: { start: 3, perMs: 820, rounds: 5 }, standard: { start: 3, perMs: 720, rounds: 5 }, hard: { start: 4, perMs: 600, rounds: 6 } },
+    pairs:    { easy: { pairs: 4, seconds: 90 }, standard: { pairs: 6, seconds: 75 }, hard: { pairs: 8, seconds: 60 } },
+    words:    { easy: { rounds: 4, perRound: 4, showMs: 3400 }, standard: { rounds: 5, perRound: 5, showMs: 3200 }, hard: { rounds: 6, perRound: 6, showMs: 2900 } },
+    associates:{ easy: { pairs: 4, showMs: 5000 }, standard: { pairs: 5, showMs: 4200 }, hard: { pairs: 6, showMs: 3400 } },
+    chain:    { easy: { count: 4, rounds: 4, showMs: 1800 }, standard: { count: 5, rounds: 5, showMs: 1500 }, hard: { count: 6, rounds: 6, showMs: 1200 } },
+    schulte:  { easy: { size: 16 }, standard: { size: 25 }, hard: { size: 36 } },
+    stroop:   { easy: { total: 14, limitMs: 3000, conflict: 0.6 }, standard: { total: 18, limitMs: 2600, conflict: 0.74 }, hard: { total: 24, limitMs: 2000, conflict: 0.85 } },
+    react:    { easy: { stages: [[1300, 0.20, 7], [1100, 0.30, 7], [900, 0.40, 6]] }, standard: { stages: [[1100, 0.25, 7], [900, 0.35, 7], [700, 0.45, 6]] }, hard: { stages: [[950, 0.30, 8], [780, 0.42, 7], [600, 0.55, 6]] } },
+    track:    { easy: { duration: 25, stepMs: 1400, cap: 20 }, standard: { duration: 30, stepMs: 1150, cap: 26 }, hard: { duration: 30, stepMs: 850, cap: 32 } }
+  };
+
+  function levelOf(id, level) {
+    return LEVEL_IDS.indexOf(level) >= 0 ? level : 'standard';
+  }
+  function diffOf(id, level) {
+    const d = diffs[id] || {};
+    return d[levelOf(id, level)] || d.standard || {};
+  }
 
   Yike.data = {
     exercises,
@@ -226,6 +300,11 @@
     symbols,
     achievementDefs,
     resultLines,
+    levels,
+    LEVEL_IDS,
+    diffs,
+    levelOf,
+    diffOf,
     dailySet,
     dayIndex,
     byCategory,

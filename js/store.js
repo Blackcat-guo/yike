@@ -13,7 +13,7 @@
       version: 2,
       createdAt: Date.now(),
       sessions: [],
-      settings: { sound: true, haptics: true, reduceMotion: false, theme: 'system' }
+      settings: { sound: true, soundVolume: 0.8, haptics: true, reduceMotion: false, theme: 'system', levels: {} }
     };
   }
 
@@ -61,7 +61,11 @@
     nback: { accuracy: [0, 1], trials: [0, 60], hits: [0, 60] },
     stroop: { accuracy: [0, 1], trials: [0, 60], hits: [0, 60], avgMs: [0, 10000] },
     react: { accuracy: [0, 1], trials: [0, 60], hits: [0, 60], avgMs: [0, 10000], falseAlarms: [0, 30] },
-    track: { hits: [0, 300], misses: [0, 300], seconds: [0, 900] }
+    track: { hits: [0, 300], misses: [0, 300], seconds: [0, 900] },
+    direction: { span: [0, 30], rounds: [0, 9], correct: [0, 9] },
+    color: { span: [0, 30], rounds: [0, 9], correct: [0, 9] },
+    chain: { count: [0, 30], rounds: [0, 9], correct: [0, 9] },
+    tone: { count: [0, 30], rounds: [0, 9], correct: [0, 9] }
   };
 
   function sanitizeMetric(type, raw) {
@@ -72,6 +76,15 @@
       const v = Number(raw[k]);
       if (!Number.isFinite(v)) return;
       out[k] = clamp(v, fields[k][0], fields[k][1]);
+    });
+    return out;
+  }
+
+  function sanitizeLevels(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    Object.keys(Yike.data.exercises).forEach((id) => {
+      if (Yike.data.LEVEL_IDS.indexOf(raw[id]) !== -1) out[id] = raw[id];
     });
     return out;
   }
@@ -95,9 +108,11 @@
     const settings = raw.settings || {};
     s.settings = {
       sound: settings.sound !== false,
+      soundVolume: Number.isFinite(Number(settings.soundVolume)) ? clamp(Number(settings.soundVolume), 0, 1) : 0.8,
       haptics: settings.haptics !== false,
       reduceMotion: settings.reduceMotion === true,
-      theme: ['system', 'light', 'dark'].indexOf(settings.theme) !== -1 ? settings.theme : 'system'
+      theme: ['system', 'light', 'dark'].indexOf(settings.theme) !== -1 ? settings.theme : 'system',
+      levels: sanitizeLevels(settings.levels)
     };
     return s;
   }
@@ -149,6 +164,7 @@
     }
     if (type === 'stroop') return (a.accuracy || 0) > (b.accuracy || 0) + 0.0001 || (Math.abs((a.accuracy || 0) - (b.accuracy || 0)) <= 0.0001 && (a.avgMs || 9999) < (b.avgMs || 9999));
     if (type === 'track') return (a.hits || 0) > (b.hits || 0);
+    if (type === 'chain' || type === 'tone') return (a.count || 0) > (b.count || 0);
     return (a.span || 0) > (b.span || 0);
   }
 
@@ -172,9 +188,13 @@
     if (type === 'reverse') return { value: pct(26 + ((best.span || 0) - 3) * 13), display: best.span + ' 位', detail: '最长倒序广度' };
     if (type === 'pattern') return { value: pct(28 + ((best.span || 0) - 3) * 12), display: best.span + ' 步', detail: '最长序列长度' };
     if (type === 'spatial') return { value: pct(26 + ((best.span || 0) - 3) * 13), display: best.span + ' 格', detail: '一次记住的格数' };
+    if (type === 'direction') return { value: pct(28 + ((best.span || 0) - 3) * 12), display: best.span + ' 步', detail: '最长方向链长度' };
+    if (type === 'color') return { value: pct(28 + ((best.span || 0) - 3) * 12), display: best.span + ' 步', detail: '最长色块序列' };
     if (type === 'words') return { value: pct((best.accuracy || 0) * 100), display: Math.round((best.accuracy || 0) * 100) + '%', detail: '最高提取准确' };
     if (type === 'associates') return { value: pct((best.accuracy || 0) * 100), display: Math.round((best.accuracy || 0) * 100) + '%', detail: '词对配对准确' };
     if (type === 'nback') return { value: pct((best.accuracy || 0) * 100), display: Math.round((best.accuracy || 0) * 100) + '%', detail: '流转判断正确率' };
+    if (type === 'chain') return { value: pct(26 + ((best.count || 0) - 3) * 13), display: best.count + ' 词', detail: '最长词链长度' };
+    if (type === 'tone') return { value: pct(26 + ((best.count || 0) - 3) * 13), display: best.count + ' 音', detail: '最长音链长度' };
     if (type === 'pairs') return { value: pct(100 - Math.max(0, (best.moves || 0) - 6) * 4 - Math.max(0, (best.seconds || 0) - 35) * 0.35), display: (best.moves || 0) + ' 步', detail: '最少配对步数' };
     if (type === 'stroop') return { value: pct((best.accuracy || 0) * 100), display: Math.round((best.accuracy || 0) * 100) + '%', detail: '色彩冲突准确率' };
     if (type === 'react') {
@@ -353,6 +373,24 @@
     a.reactFast = !!bestOf('react') && (bestOf('react').avgMs || 9999) <= 400 && (bestOf('react').accuracy || 0) >= 0.8;
     a.track20 = (bestOf('track')?.hits || 0) >= 20;
     a.sessions20 = state.sessions.length >= 20;
+    a.streak14 = st.best >= 14;
+    const hardTypes = new Set();
+    const levelsSeen = new Set();
+    state.sessions.forEach((s) => {
+      if (s.level === 'hard') hardTypes.add(s.type);
+      if (s.level) levelsSeen.add(s.level);
+    });
+    const hardOf = (type) => state.sessions.filter((s) => s.type === type && s.level === 'hard');
+    a.hardFirst = hardTypes.size >= 1;
+    a.hardFive = hardTypes.size >= 5;
+    a.levelBroad = levelsSeen.size >= 3;
+    a.dir7 = (bestOf('direction')?.span || 0) >= 7;
+    a.col7 = (bestOf('color')?.span || 0) >= 7;
+    a.chain6 = (bestOf('chain')?.count || 0) >= 6;
+    a.tone6 = (bestOf('tone')?.count || 0) >= 6;
+    a.newFour = ['direction', 'color', 'chain', 'tone'].every((t) => sessionsOf(t).length > 0);
+    a.hardStroop = hardOf('stroop').some((s) => (s.metric.accuracy || 0) >= 0.9);
+    a.hardReact = hardOf('react').some((s) => (s.metric.accuracy || 0) >= 0.8 && (s.metric.avgMs || 0) <= 400);
     return Yike.data.achievementDefs.map((d) => ({ ...d, unlocked: !!a[d.id] }));
   }
 
@@ -367,6 +405,7 @@
     const before = bestOf(type);
     const metric = sanitizeMetric(type, result.metric);
     const score = clamp(round(Number(result.score) || 0), 0, 100);
+    const level = Yike.data.levelOf(type, result.level);
     const isBest = better(type, Object.assign({}, metric, { score }), before);
     const session = {
       id: uid(),
@@ -374,6 +413,7 @@
       ts: Date.now(),
       score,
       duration: clamp(round(Number(result.duration) || 0), 0, 900),
+      level,
       metric
     };
     state.sessions.unshift(session);

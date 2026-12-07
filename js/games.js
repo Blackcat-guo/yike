@@ -91,18 +91,45 @@
     const cat = Yike.data.categories[ex.cat];
     const bl = bestLine(type);
     setHeader('', 0);
+    const lvl = Yike.data.levelOf(type, Yike.store.state.settings.levels[type]);
+    current.level = lvl;
     const steps = ex.intro.map((s, i) => '<li><i>' + (i + 1) + '</i><span>' + esc(s) + '</span></li>').join('');
+    const levelBtns = Yike.data.LEVEL_IDS.map((id) =>
+      '<button class="seg-btn' + (id === lvl ? ' is-on' : '') + '" type="button" data-level="' + id + '" aria-pressed="' + (id === lvl) + '">' + esc(Yike.data.levels[id].name) + '</button>'
+    ).join('');
     $('#drillBody').innerHTML =
       '<div class="game-intro" style="--accent:' + ex.accent + ';--tint:' + ex.tint + '">' +
         '<div class="intro-glyph">' + ui.glyph(type) + '</div>' +
-        '<div class="intro-tags"><span class="intro-tag">' + esc(ex.tag) + '</span><span class="intro-tag intro-tag--soft">' + esc(ex.level) + '</span></div>' +
+        '<div class="intro-tags"><span class="intro-tag">' + esc(ex.tag) + '</span></div>' +
         '<h2>' + esc(ex.name) + '</h2>' +
         '<p class="intro-copy">' + esc(ex.description) + '</p>' +
         '<ul class="intro-steps">' + steps + '</ul>' +
+        '<div class="intro-levels">' +
+          '<span class="intro-levels-label">难度</span>' +
+          '<div class="segmented" role="group" aria-label="难度选择">' + levelBtns + '</div>' +
+          '<p class="intro-level-desc">' + esc(Yike.data.levels[lvl].desc) + '</p>' +
+        '</div>' +
         '<div class="game-actions"><button class="btn btn-primary" type="button" id="startBtn">' + icon('i-play') + '开始训练</button></div>' +
         '<p class="game-note">' + (bl ? esc(bl) + ' · ' : '') + '约 ' + Math.round(ex.seconds / 60 * 10) / 10 + ' 分钟 · 属于「' + esc(cat.name) + '」 · 成绩只保存在本机</p>' +
       '</div>';
     current.phase = 'intro';
+    $$('.seg-btn[data-level]').forEach((chip) => {
+      chip.onclick = () => {
+        const id = chip.dataset.level;
+        current.level = id;
+        const next = Object.assign({}, Yike.store.state.settings.levels);
+        next[type] = id;
+        Yike.store.updateSettings({ levels: next });
+        $$('.seg-btn[data-level]').forEach((c) => {
+          const on = c === chip;
+          c.classList.toggle('is-on', on);
+          c.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        const desc = $('.intro-level-desc');
+        if (desc) desc.textContent = Yike.data.levels[id].desc;
+        ui.sound.tap(1);
+      };
+    });
     const btn = $('#startBtn');
     if (btn) btn.onclick = () => startGame(type);
     if (btn) setTimeout(() => btn.focus(), 60);
@@ -117,13 +144,18 @@
     clearKeyHandler();
     setHeader('准备', 0);
     if (startedEx) ui.announce(startedEx.name + ' 开始训练');
+    ui.sound.start();
     if (type === 'digit') startDigit('forward');
     else if (type === 'reverse') startDigit('reverse');
+    else if (type === 'direction') startDirection();
+    else if (type === 'tone') startTone();
     else if (type === 'pattern') startPattern();
     else if (type === 'spatial') startSpatial();
+    else if (type === 'color') startColor();
     else if (type === 'pairs') startPairs();
     else if (type === 'words') startWords();
     else if (type === 'associates') startAssociates();
+    else if (type === 'chain') startChain();
     else if (type === 'schulte') startSchulte();
     else if (type === 'nback') startNback();
     else if (type === 'stroop') startStroop();
@@ -136,26 +168,29 @@
     const ctl = current.ctl;
     const isReverse = mode === 'reverse';
     const type = isReverse ? 'reverse' : 'digit';
-    let span = isReverse ? 3 : 4, round = 0, correct = 0, bestSpan = 0;
+    const diff = Yike.data.diffOf(type, current.level);
+    const rounds = diff.rounds || 5;
+    const perMs = diff.perMs || 720;
+    let span = diff.start || (isReverse ? 3 : 4), round = 0, correct = 0, bestSpan = 0;
 
     function finish() {
       const base = isReverse ? 2 : 3;
-      const score = Math.max(0, Math.min(100, Math.round(Math.max(0, bestSpan - base) / 7 * 80 + (correct / 5) * 20)));
+      const score = Math.max(0, Math.min(100, Math.round(Math.max(0, bestSpan - base) / 7 * 80 + (correct / rounds) * 20)));
       finishGame(type, {
         score,
-        metric: { span: bestSpan, rounds: 5, correct },
+        metric: { span: bestSpan, rounds, correct },
         details: [
           { label: '最长跨度', value: bestSpan ? bestSpan + ' 位' : '未完成' },
-          { label: '答对轮次', value: correct + ' / 5' },
+          { label: '答对轮次', value: correct + ' / ' + rounds },
           { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
         ]
       });
     }
 
     function nextRound() {
-      if (round >= 5) return finish();
+      if (round >= rounds) return finish();
       round += 1;
-      setHeader('第 ' + round + ' / 5 轮', ((round - 1) / 5) * 100);
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', ((round - 1) / rounds) * 100);
       const seq = [];
       for (let i = 0; i < span; i++) {
         let d = Math.floor(Math.random() * 10);
@@ -185,7 +220,7 @@
         sub.textContent = '第 ' + (i + 1) + ' 位 / 共 ' + seq.length + ' 位';
         ui.sound.tap(i);
         i += 1;
-        ctl.timeout(step, 720);
+        ctl.timeout(step, perMs);
       }
       ctl.timeout(step, 650);
     }
@@ -262,25 +297,28 @@
   // ---------------- pattern ----------------
   function startPattern() {
     const ctl = current.ctl;
-    let span = 3, round = 0, correct = 0, bestSpan = 0;
+    const diff = Yike.data.diffOf('pattern', current.level);
+    const rounds = diff.rounds || 5;
+    const perMs = diff.perMs || 760;
+    let span = diff.start || 3, round = 0, correct = 0, bestSpan = 0;
 
     function finish() {
-      const score = Math.max(0, Math.min(100, Math.round(Math.max(0, bestSpan - 2) / 7 * 80 + (correct / 5) * 20)));
+      const score = Math.max(0, Math.min(100, Math.round(Math.max(0, bestSpan - 2) / 7 * 80 + (correct / rounds) * 20)));
       finishGame('pattern', {
         score,
-        metric: { span: bestSpan, rounds: 5, correct },
+        metric: { span: bestSpan, rounds, correct },
         details: [
           { label: '最长序列', value: bestSpan ? bestSpan + ' 步' : '未完成' },
-          { label: '答对轮次', value: correct + ' / 5' },
+          { label: '答对轮次', value: correct + ' / ' + rounds },
           { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
         ]
       });
     }
 
     function nextRound() {
-      if (round >= 5) return finish();
+      if (round >= rounds) return finish();
       round += 1;
-      setHeader('第 ' + round + ' / 5 轮', ((round - 1) / 5) * 100);
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', ((round - 1) / rounds) * 100);
       const seq = [];
       for (let i = 0; i < span; i++) {
         let c = Math.floor(Math.random() * 9);
@@ -310,7 +348,7 @@
           tiles[cell].classList.add('lit');
           ui.sound.tap(i);
           ctl.timeout(() => tiles[cell].classList.remove('lit'), 520);
-        }, 600 + i * 760);
+        }, 600 + i * perMs);
       });
 
       ctl.timeout(() => {
@@ -318,7 +356,7 @@
         accepting = true;
         const st = $('.stage-status'); if (st) st.textContent = '轮到你了，按顺序点亮';
         const sub = $('.stage-sub'); if (sub) sub.textContent = '共 ' + seq.length + ' 步';
-      }, 600 + seq.length * 760 + 200);
+      }, 600 + seq.length * perMs + 200);
 
       tiles.forEach((tile) => {
         tile.addEventListener('click', () => {
@@ -372,26 +410,28 @@
   // ---------------- spatial ----------------
   function startSpatial() {
     const ctl = current.ctl;
-    let span = 3, round = 0, correct = 0, bestSpan = 0;
+    const diff = Yike.data.diffOf('spatial', current.level);
+    const rounds = diff.rounds || 5;
+    let span = diff.start || 3, round = 0, correct = 0, bestSpan = 0;
     const SIZE = 16;
 
     function finish() {
-      const score = Math.max(0, Math.min(100, Math.round(Math.max(0, bestSpan - 2) / 6 * 80 + (correct / 5) * 20)));
+      const score = Math.max(0, Math.min(100, Math.round(Math.max(0, bestSpan - 2) / 6 * 80 + (correct / rounds) * 20)));
       finishGame('spatial', {
         score,
-        metric: { span: bestSpan, rounds: 5, correct },
+        metric: { span: bestSpan, rounds, correct },
         details: [
           { label: '最多记下', value: bestSpan ? bestSpan + ' 格' : '未完成' },
-          { label: '答对轮次', value: correct + ' / 5' },
+          { label: '答对轮次', value: correct + ' / ' + rounds },
           { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
         ]
       });
     }
 
     function nextRound() {
-      if (round >= 5) return finish();
+      if (round >= rounds) return finish();
       round += 1;
-      setHeader('第 ' + round + ' / 5 轮', ((round - 1) / 5) * 100);
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', ((round - 1) / rounds) * 100);
       const cells = sample(Array.from({ length: SIZE }, (_, i) => i), span);
       showFlash(cells);
     }
@@ -405,7 +445,7 @@
           '<div class="spatial-bar"><i id="spBar"></i></div>' +
         '</div>';
       const bar = $('#spBar');
-      const showMs = 1100 + cells.length * 110;
+      const showMs = (diff.baseMs || 1100) + cells.length * (diff.perCell || 110);
       let left = showMs;
       const tick = ctl.interval(() => {
         left -= 50;
@@ -475,14 +515,17 @@
   // ---------------- nback ----------------
   function startNback() {
     const ctl = current.ctl;
-    const TOTAL = 20;
+    const diff = Yike.data.diffOf('nback', current.level);
+    const TOTAL = diff.total || 20;
+    const SAME = diff.sameRate || 0.32;
+    const LIMIT = diff.limitMs || 2100;
     const pool = Yike.data.symbols;
     let trial = 0, hits = 0, correctCount = 0;
     let prev = null, seq = [];
 
     // 生成序列：约 30% 为「与上一个相同」
     for (let i = 0; i < TOTAL; i++) {
-      if (i > 0 && Math.random() < 0.32) seq.push(seq[i - 1]);
+      if (i > 0 && Math.random() < SAME) seq.push(seq[i - 1]);
       else {
         let pick = pool[Math.floor(Math.random() * pool.length)];
         if (i > 0) {
@@ -528,7 +571,7 @@
       const bar = $('#nbBar');
       const feedback = $('#nbFeedback');
       let answered = false;
-      const limit = 2100;
+      const limit = LIMIT;
       let left = limit;
       const tick = ctl.interval(() => {
         left -= 40;
@@ -589,17 +632,21 @@
   // ---------------- words ----------------
   function startWords() {
     const ctl = current.ctl;
+    const diff = Yike.data.diffOf('words', current.level);
+    const rounds = diff.rounds || 5;
+    const perRound = diff.perRound || 5;
+    const SHOW = diff.showMs || 3200;
     let round = 0, hitsTotal = 0, falseTotal = 0;
-    const rounds = 5;
 
     function finish() {
-      const accuracy = Math.max(0, (hitsTotal - falseTotal)) / (rounds * 5);
-      const score = Math.max(0, Math.min(100, Math.round((hitsTotal / (rounds * 5)) * 100 - falseTotal * 3)));
+      const total = rounds * perRound;
+      const accuracy = Math.max(0, (hitsTotal - falseTotal)) / total;
+      const score = Math.max(0, Math.min(100, Math.round((hitsTotal / total) * 100 - falseTotal * 3)));
       finishGame('words', {
         score,
-        metric: { accuracy: Math.max(0, Math.round(((hitsTotal - falseTotal) / (rounds * 5)) * 1000) / 1000), targets: 5, hits: hitsTotal, falseAlarms: falseTotal },
+        metric: { accuracy: Math.max(0, Math.round(accuracy * 1000) / 1000), targets: perRound, hits: hitsTotal, falseAlarms: falseTotal },
         details: [
-          { label: '命中词语', value: hitsTotal + ' / ' + (rounds * 5) },
+          { label: '命中词语', value: hitsTotal + ' / ' + total },
           { label: '误选次数', value: falseTotal + ' 次' },
           { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
         ]
@@ -612,7 +659,7 @@
       setHeader('第 ' + round + ' / ' + rounds + ' 轮', ((round - 1) / rounds) * 100);
       const groups = Yike.data.wordGroups;
       const group = groups[(round - 1) % groups.length];
-      const targets = sample(group.words, 5);
+      const targets = sample(group.words, perRound);
       const pool = [];
       groups.forEach((g) => { if (g !== group) pool.push(...g.words); });
       const distractors = sample(pool.filter((w) => targets.indexOf(w) === -1), 4);
@@ -623,7 +670,7 @@
     function showWords(targets, options) {
       $('#drillBody').innerHTML =
         '<div class="word-stage">' +
-          '<div class="word-timer-row"><span>记住这些词，它们会隐入雾里</span><b id="wordTimer">3.2s</b></div>' +
+          '<div class="word-timer-row"><span>记住这些词，它们会隐入雾里</span><b id="wordTimer">' + (SHOW / 1000).toFixed(1) + 's</b></div>' +
           '<div class="word-timebar"><i id="wordBar"></i></div>' +
           '<p class="stage-status">记住这 ' + targets.length + ' 个词</p>' +
           '<p class="stage-sub">不要只记意思，也看看它们的样子</p>' +
@@ -631,7 +678,7 @@
         '</div>';
       const bar = $('#wordBar');
       const timer = $('#wordTimer');
-      let left = 3.2;
+      let left = SHOW / 1000;
       let tick = null;
       let moved = false;
       function go() {
@@ -644,10 +691,10 @@
         left -= 0.1;
         if (left <= 0) left = 0;
         if (timer) timer.textContent = left.toFixed(1) + 's';
-        if (bar) bar.style.transform = 'scaleX(' + (left / 3.2).toFixed(3) + ')';
+        if (bar) bar.style.transform = 'scaleX(' + (left / (SHOW / 1000)).toFixed(3) + ')';
         if (left <= 0) go();
       }, 100);
-      ctl.timeout(go, 3400);
+      ctl.timeout(go, SHOW);
 
       function showOptions() {
         if (current.phase !== 'playing') return;
@@ -689,7 +736,7 @@
           falseTotal += falseAlarms;
           const st = $('.stage-status');
           if (st) st.textContent = '命中 ' + hits + ' / ' + targets.length + (falseAlarms ? ' · 误选 ' + falseAlarms : '');
-          if (hits >= 4 && falseAlarms === 0) ui.sound.correct(); else ui.sound.wrong();
+          if (hits >= Math.max(2, targets.length - 1) && falseAlarms === 0) ui.sound.correct(); else ui.sound.wrong();
           ui.haptic(hits >= 4 ? 10 : [20, 40, 20]);
           ctl.timeout(nextRound, 1700);
         };
@@ -703,16 +750,19 @@
   function startAssociates() {
     const ctl = current.ctl;
     const all = Yike.data.associations;
-    const picked = sample(all, 5);
+    const diff = Yike.data.diffOf('associates', current.level);
+    const PAIRS = diff.pairs || 5;
+    const SHOW = diff.showMs || 4200;
+    const picked = sample(all, PAIRS);
     let qIndex = 0, hits = 0;
 
     function finish() {
-      const accuracy = hits / 5;
+      const accuracy = hits / PAIRS;
       finishGame('associates', {
         score: Math.round(accuracy * 100),
-        metric: { accuracy: Math.round(accuracy * 1000) / 1000, pairs: 5, hits },
+        metric: { accuracy: Math.round(accuracy * 1000) / 1000, pairs: PAIRS, hits },
         details: [
-          { label: '配对正确', value: hits + ' / 5' },
+          { label: '配对正确', value: hits + ' / ' + PAIRS },
           { label: '正确率', value: pct(accuracy) },
           { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
         ]
@@ -722,12 +772,12 @@
     $('#drillBody').innerHTML =
       '<div class="assoc-stage">' +
         '<p class="stage-status">记住这些搭档</p>' +
-        '<p class="stage-sub">4 秒后消失，然后逐个找回</p>' +
+        '<p class="stage-sub">' + (SHOW / 1000).toFixed(1) + ' 秒后消失，然后逐个找回</p>' +
         '<div class="assoc-list">' + picked.map((p) => '<div class="assoc-pair"><span>' + esc(p[0]) + '</span><i>' + icon('i-link') + '</i><span>' + esc(p[1]) + '</span></div>').join('') + '</div>' +
         '<div class="word-timebar"><i id="assocBar"></i></div>' +
       '</div>';
     const bar = $('#assocBar');
-    const total = 4200;
+    const total = SHOW;
     let left = total;
     const tick = ctl.interval(() => {
       left -= 50;
@@ -747,7 +797,7 @@
         others.push(flip ? p[0] : p[1]);
       });
       const options = shuffle([answer].concat(sample(others, Math.min(3, others.length))));
-      setHeader('第 ' + (qIndex + 1) + ' / 5 组', (qIndex / 5) * 100);
+      setHeader('第 ' + (qIndex + 1) + ' / ' + PAIRS + ' 组', (qIndex / PAIRS) * 100);
       $('#drillBody').innerHTML =
         '<div class="assoc-stage">' +
           '<p class="stage-status">和「' + esc(cue) + '」配成一对的是？</p>' +
@@ -786,7 +836,8 @@
   // ---------------- schulte ----------------
   function startSchulte() {
     const ctl = current.ctl;
-    const SIZE = 25;
+    const diff = Yike.data.diffOf('schulte', current.level);
+    const SIZE = diff.size || 25;
     let next = 1, wrong = 0, done = false;
     const start = Date.now();
     const nums = shuffle(Array.from({ length: SIZE }, (_, i) => i + 1));
@@ -813,14 +864,14 @@
       done = true;
       clearInterval(tick);
       const seconds = Math.max(1, Math.round((Date.now() - start) / 1000));
-      const score = Math.max(0, Math.min(100, Math.round(100 - Math.max(0, seconds - 20) * 2.1 - wrong * 4)));
+      const score = Math.max(0, Math.min(100, Math.round(100 - Math.max(0, seconds - SIZE * 0.8) * 2.1 - wrong * 4)));
       finishGame('schulte', {
         score,
         metric: { seconds, wrong },
         details: [
           { label: '完成用时', value: seconds + ' 秒' },
           { label: '点错次数', value: wrong + ' 次' },
-          { label: '平均每格', value: (seconds / 25).toFixed(1) + ' 秒' }
+          { label: '平均每格', value: (seconds / SIZE).toFixed(1) + ' 秒' }
         ]
       });
     }
@@ -858,9 +909,11 @@
 
   function startStroop() {
     const ctl = current.ctl;
-    const TOTAL = 18;
+    const diff = Yike.data.diffOf('stroop', current.level);
+    const TOTAL = diff.total || 18;
+    const CONFLICT = diff.conflict || 0.74;
+    const LIMIT = diff.limitMs || 2600;
     let index = 0, correctCount = 0, times = [], done = false;
-    const LIMIT = 2600;
 
     function finish() {
       if (done) return;
@@ -885,7 +938,7 @@
       index += 1;
       const word = STROOP_COLORS[Math.floor(Math.random() * STROOP_COLORS.length)];
       let ink = word;
-      if (Math.random() < 0.74) {
+      if (Math.random() < CONFLICT) {
         const pool = STROOP_COLORS.filter((c) => c.name !== word.name);
         ink = pool[Math.floor(Math.random() * pool.length)];
       }
@@ -957,11 +1010,25 @@
 
   // ---------------- react ----------------
   // 三档难度：热身（宽容）→ 加速（收紧窗口）→ 冲刺（最短窗口 + 更多红叉）
-  const REACT_STAGES = [
+  let REACT_STAGES = [
     { name: '热身', count: 7, window: 1100, noGo: 0.25 },
     { name: '加速', count: 7, window: 900, noGo: 0.35 },
     { name: '冲刺', count: 6, window: 700, noGo: 0.45 }
   ];
+  const REACT_STAGE_NAMES = ['热身', '加速', '冲刺'];
+
+  function reactStagesFor(level) {
+    const diff = Yike.data.diffOf('react', level);
+    const list = (diff && diff.stages && diff.stages.length === 3)
+      ? diff.stages
+      : [[1300, 0.2, 7], [1100, 0.3, 7], [900, 0.4, 6]];
+    return list.map((s, i) => ({
+      name: REACT_STAGE_NAMES[i] || '冲刺',
+      count: s[2] || 6,
+      window: s[0] || 900,
+      noGo: s[1] || 0.4
+    }));
+  }
 
   function reactStageOf(i) {
     let acc = 0;
@@ -975,6 +1042,7 @@
 
   function startReact() {
     const ctl = current.ctl;
+    REACT_STAGES = reactStagesFor(current.level);
     const TOTAL = REACT_STAGES.reduce((sum, st) => sum + st.count, 0);
     let index = 0, correctCount = 0, hits = 0, falseAlarms = 0, goTimes = [], done = false;
     let noGoRate = REACT_STAGES[0].noGo, baseRate = REACT_STAGES[0].noGo;
@@ -1156,9 +1224,10 @@
   // ---------------- track ----------------
   function startTrack() {
     const ctl = current.ctl;
-    const DURATION = 30;
-    const STEP = 1150;
-    const CAP = Math.floor((DURATION * 1000) / STEP);
+    const diff = Yike.data.diffOf('track', current.level);
+    const DURATION = diff.duration || 30;
+    const STEP = diff.stepMs || 1150;
+    const CAP = diff.cap || Math.floor((DURATION * 1000) / STEP);
     let hits = 0, misses = 0, done = false;
     const start = Date.now();
 
@@ -1181,7 +1250,7 @@
       '<div class="track-stage">' +
         '<div class="track-head">' +
           '<span class="track-label">跟住光点，亮着时点它</span>' +
-          '<span class="track-clock">' + icon('i-clock') + '<b id="tkTime">30</b>s</span>' +
+          '<span class="track-clock">' + icon('i-clock') + '<b id="tkTime">' + DURATION + '</b>s</span>' +
         '</div>' +
         '<div class="track-field" id="tkField"><span class="track-dot" id="tkDot"></span></div>' +
         '<div class="track-stats"><span>命中 <b id="tkHits">0</b></span><span>点空 <b id="tkMiss">0</b></span></div>' +
@@ -1240,15 +1309,17 @@
   // ---------------- pairs ----------------
   function startPairs() {
     const ctl = current.ctl;
-    const chosen = sample(Yike.data.symbols, 6);
+    const diff = Yike.data.diffOf('pairs', current.level);
+    const PAIRS = diff.pairs || 6;
+    const chosen = sample(Yike.data.symbols, PAIRS);
     const deck = shuffle(chosen.concat(chosen));
-    let moves = 0, matchedPairs = 0, remaining = 75, flipped = [], locked = false, ended = false;
+    let moves = 0, matchedPairs = 0, remaining = diff.seconds || 75, flipped = [], locked = false, ended = false;
 
     $('#drillBody').innerHTML =
       '<div class="pairs-stage">' +
         '<div class="pairs-meta">' +
           '<div class="pairs-stat">' + icon('i-grid') + '<span>步数</span><b id="pairsMoves">0</b></div>' +
-          '<div class="pairs-stat">' + icon('i-award') + '<span>配对</span><b id="pairsMatched">0/6</b></div>' +
+          '<div class="pairs-stat">' + icon('i-award') + '<span>配对</span><b id="pairsMatched">0/' + PAIRS + '</b></div>' +
           '<div class="pairs-timer" id="pairsTimer">' + icon('i-clock') + '<b>1:15</b></div>' +
         '</div>' +
         '<div class="pairs-grid">' +
@@ -1270,10 +1341,10 @@
 
     function updateMeta() {
       movesEl.textContent = moves;
-      matchedEl.textContent = matchedPairs + '/6';
+      matchedEl.textContent = matchedPairs + '/' + PAIRS;
       timerEl.innerHTML = icon('i-clock') + '<b>' + clockText(remaining) + '</b>';
       timerEl.classList.toggle('warn', remaining <= 15);
-      setHeader('剩余 ' + clockText(remaining), (matchedPairs / 6) * 100);
+      setHeader('剩余 ' + clockText(remaining), (matchedPairs / PAIRS) * 100);
     }
 
     ctl.interval(() => {
@@ -1281,6 +1352,7 @@
       remaining -= 1;
       if (remaining < 0) remaining = 0;
       updateMeta();
+      if (remaining > 0 && remaining <= 5) ui.sound.tick();
       if (remaining === 0) finish();
     }, 1000);
 
@@ -1305,7 +1377,7 @@
               a.classList.remove('flipped'); b.classList.remove('flipped');
               flipped = []; locked = false;
               updateMeta();
-              if (matchedPairs === 6) finish();
+              if (matchedPairs === PAIRS) finish();
             }, 360);
           } else {
             locked = true;
@@ -1325,12 +1397,12 @@
       if (ended) return;
       ended = true;
       const seconds = Math.max(1, Math.round((Date.now() - current.startedAt) / 1000));
-      const score = Math.max(0, Math.min(100, Math.round(100 - Math.max(0, moves - 6) * 4 - Math.max(0, seconds - 35) * 0.35 - (6 - matchedPairs) * 10)));
+      const score = Math.max(0, Math.min(100, Math.round(100 - Math.max(0, moves - PAIRS) * 4 - Math.max(0, seconds - 35) * 0.35 - (PAIRS - matchedPairs) * 10)));
       finishGame('pairs', {
         score,
         metric: { moves, seconds, matched: matchedPairs },
         details: [
-          { label: '配对', value: matchedPairs + ' / 6' },
+          { label: '配对', value: matchedPairs + ' / ' + PAIRS },
           { label: '步数', value: moves + ' 步' },
           { label: '用时', value: clockText(seconds) }
         ]
@@ -1338,6 +1410,458 @@
     }
 
     updateMeta();
+  }
+
+  // ---------------- direction ----------------
+  const DIRECTIONS = [
+    { key: 'up', glyph: 'i-arrow-up', label: '上' },
+    { key: 'down', glyph: 'i-arrow-down', label: '下' },
+    { key: 'left', glyph: 'i-arrow-left', label: '左' },
+    { key: 'right', glyph: 'i-arrow-right', label: '右' }
+  ];
+
+  function startDirection() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('direction', current.level);
+    const rounds = diff.rounds || 5;
+    const perMs = diff.perMs || 700;
+    let span = diff.start || 3, round = 0, correct = 0, bestSpan = 0;
+
+    function finish() {
+      const score = Math.max(0, Math.min(100, Math.round(Math.max(0, bestSpan - 2) / 6 * 80 + (correct / rounds) * 20)));
+      finishGame('direction', {
+        score,
+        metric: { span: bestSpan, rounds, correct },
+        details: [
+          { label: '最长序列', value: bestSpan ? bestSpan + ' 步' : '未完成' },
+          { label: '答对轮次', value: correct + ' / ' + rounds },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', ((round - 1) / rounds) * 100);
+      const seq = [];
+      for (let i = 0; i < span; i++) seq.push(DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)]);
+      playSequence(seq);
+    }
+
+    function playSequence(seq) {
+      $('#drillBody').innerHTML =
+        '<div class="dir-stage">' +
+          '<p class="stage-status">看箭头依次出现</p>' +
+          '<p class="stage-sub">' + seq.length + ' 步 · 记住方向和顺序</p>' +
+          '<div class="dir-show" id="dirShow"></div>' +
+          '<div class="dir-grid">' + DIRECTIONS.map((d) =>
+            '<button class="dir-btn" type="button" data-dir="' + d.key + '" aria-label="' + d.label + '方向" disabled>' + icon(d.glyph) + '</button>'
+          ).join('') + '</div>' +
+        '</div>';
+      const show = $('#dirShow');
+      const tiles = $$('.dir-btn');
+      let accepting = false;
+      let input = [];
+
+      seq.forEach((dir, i) => {
+        ctl.timeout(() => {
+          show.innerHTML = '<span class="dir-show-chip">' + icon(dir.glyph) + '</span>';
+          ui.sound.tap(i);
+          ctl.timeout(() => { show.innerHTML = ''; }, 520);
+        }, 600 + i * perMs);
+      });
+
+      ctl.timeout(() => {
+        tiles.forEach((t) => { t.disabled = false; });
+        accepting = true;
+        const st = $('.stage-status'); if (st) st.textContent = '轮到你了，按顺序点箭头';
+        const sub = $('.stage-sub'); if (sub) sub.textContent = '共 ' + seq.length + ' 步';
+      }, 600 + seq.length * perMs + 200);
+
+      tiles.forEach((tile) => {
+        tile.addEventListener('click', () => {
+          if (!accepting || current.phase !== 'playing') return;
+          if (tile.dataset.dir === seq[input.length]) {
+            input.push(tile.dataset.dir);
+            tile.classList.add('lit');
+            ui.sound.tap(input.length - 1);
+            ui.haptic(6);
+            ctl.timeout(() => tile.classList.remove('lit'), 260);
+            if (input.length === seq.length) {
+              accepting = false;
+              correct += 1;
+              bestSpan = Math.max(bestSpan, span);
+              span += 1;
+              const st = $('.stage-status'); if (st) st.textContent = '很好。下一轮会多一步。';
+              ui.sound.correct();
+              ctl.timeout(nextRound, 950);
+            }
+          } else {
+            accepting = false;
+            tile.classList.add('miss');
+            ui.sound.wrong();
+            ui.haptic([20, 40, 20]);
+            const st = $('.stage-status'); if (st) st.textContent = '顺序断了，看看完整的序列。';
+            ctl.timeout(() => {
+              tile.classList.remove('miss');
+              flash(seq, 0, () => ctl.timeout(nextRound, 300));
+            }, 520);
+          }
+        });
+      });
+
+      function flash(list, idx, done) {
+        if (idx >= list.length) return done();
+        const dir = list[idx];
+        show.innerHTML = '<span class="dir-show-chip">' + icon(dir.glyph) + '</span>';
+        ui.sound.tap(idx);
+        ctl.timeout(() => {
+          show.innerHTML = '';
+          ctl.timeout(() => flash(list, idx + 1, done), 150);
+        }, 360);
+      }
+    }
+
+    nextRound();
+  }
+
+  // ---------------- tone ----------------
+  const TONE_NOTES = [
+    { idx: 0, freq: 392, name: '1' },
+    { idx: 1, freq: 440, name: '2' },
+    { idx: 2, freq: 523.25, name: '3' },
+    { idx: 3, freq: 587.33, name: '4' },
+    { idx: 4, freq: 659.25, name: '5' }
+  ];
+
+  function startTone() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('tone', current.level);
+    const rounds = diff.rounds || 4;
+    const perMs = diff.perMs || 750;
+    let count = diff.count || 4, round = 0, correct = 0, bestCount = 0;
+
+    function finish() {
+      const score = Math.max(0, Math.min(100, Math.round(Math.max(0, bestCount - 3) / 3 * 80 + (correct / rounds) * 20)));
+      finishGame('tone', {
+        score,
+        metric: { count: bestCount, rounds, correct },
+        details: [
+          { label: '最长音链', value: bestCount ? bestCount + ' 音' : '未完成' },
+          { label: '答对轮次', value: correct + ' / ' + rounds },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', ((round - 1) / rounds) * 100);
+      const seq = sample(TONE_NOTES, count);
+      playSequence(seq);
+    }
+
+    function playSequence(seq) {
+      $('#drillBody').innerHTML =
+        '<div class="tone-stage">' +
+          '<p class="stage-status">听音调依次响起</p>' +
+          '<p class="stage-sub">' + seq.length + ' 个音 · 记住顺序</p>' +
+          '<div class="tone-show" id="toneShow"></div>' +
+          '<div class="tone-grid">' + TONE_NOTES.map((n) =>
+            '<button class="tone-btn" type="button" data-idx="' + n.idx + '" aria-label="音 ' + (n.idx + 1) + '" disabled><i class="tone-dot"></i><b>' + (n.idx + 1) + '</b></button>'
+          ).join('') + '</div>' +
+        '</div>';
+      const show = $('#toneShow');
+      const tiles = $$('.tone-btn');
+      let accepting = false;
+      let input = [];
+
+      seq.forEach((note, i) => {
+        ctl.timeout(() => {
+          show.innerHTML = '<span class="tone-show-chip">' + (i + 1) + '</span>';
+          ui.sound.stim(note.freq, 0.42, { type: 'sine', gain: 0.14 });
+          ctl.timeout(() => { show.innerHTML = ''; }, 460);
+        }, 600 + i * perMs);
+      });
+
+      ctl.timeout(() => {
+        tiles.forEach((t) => { t.disabled = false; });
+        accepting = true;
+        const st = $('.stage-status'); if (st) st.textContent = '轮到你了，按顺序点音调';
+        const sub = $('.stage-sub'); if (sub) sub.textContent = '共 ' + seq.length + ' 个音';
+      }, 600 + seq.length * perMs + 200);
+
+      tiles.forEach((tile) => {
+        tile.addEventListener('click', () => {
+          if (!accepting || current.phase !== 'playing') return;
+          const note = TONE_NOTES[Number(tile.dataset.idx)];
+          if (note && note.idx === seq[input.length].idx) {
+            input.push(note.idx);
+            tile.classList.add('lit');
+            ui.sound.stim(note.freq, 0.3, { type: 'sine', gain: 0.12 });
+            ui.haptic(6);
+            ctl.timeout(() => tile.classList.remove('lit'), 260);
+            if (input.length === seq.length) {
+              accepting = false;
+              correct += 1;
+              bestCount = Math.max(bestCount, count);
+              count += 1;
+              const st = $('.stage-status'); if (st) st.textContent = '很好。下一轮会多一个音。';
+              ui.sound.correct();
+              ctl.timeout(nextRound, 950);
+            }
+          } else {
+            accepting = false;
+            tile.classList.add('miss');
+            ui.sound.wrong();
+            ui.haptic([20, 40, 20]);
+            const st = $('.stage-status'); if (st) st.textContent = '顺序断了，再听一遍。';
+            ctl.timeout(() => {
+              tile.classList.remove('miss');
+              flash(seq, 0, () => ctl.timeout(nextRound, 300));
+            }, 520);
+          }
+        });
+      });
+
+      function flash(list, idx, done) {
+        if (idx >= list.length) return done();
+        const note = list[idx];
+        show.innerHTML = '<span class="tone-show-chip">' + (idx + 1) + '</span>';
+        ui.sound.stim(note.freq, 0.4, { type: 'sine', gain: 0.14 });
+        ctl.timeout(() => {
+          show.innerHTML = '';
+          ctl.timeout(() => flash(list, idx + 1, done), 150);
+        }, 420);
+      }
+    }
+
+    nextRound();
+  }
+
+  // ---------------- color ----------------
+  const COLOR_SET = [
+    { name: '红', hex: '#e5483d' },
+    { name: '橙', hex: '#d97018' },
+    { name: '黄', hex: '#d9a512' },
+    { name: '绿', hex: '#1f9d63' },
+    { name: '青', hex: '#1ba7c9' },
+    { name: '蓝', hex: '#2f6fe4' },
+    { name: '紫', hex: '#8e4ec6' }
+  ];
+
+  function startColor() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('color', current.level);
+    const rounds = diff.rounds || 5;
+    const perMs = diff.perMs || 720;
+    let span = diff.start || 3, round = 0, correct = 0, bestSpan = 0;
+
+    function finish() {
+      const score = Math.max(0, Math.min(100, Math.round(Math.max(0, bestSpan - 2) / 6 * 80 + (correct / rounds) * 20)));
+      finishGame('color', {
+        score,
+        metric: { span: bestSpan, rounds, correct },
+        details: [
+          { label: '最长序列', value: bestSpan ? bestSpan + ' 色' : '未完成' },
+          { label: '答对轮次', value: correct + ' / ' + rounds },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', ((round - 1) / rounds) * 100);
+      const seq = [];
+      for (let i = 0; i < span; i++) seq.push(COLOR_SET[Math.floor(Math.random() * COLOR_SET.length)]);
+      playSequence(seq);
+    }
+
+    function playSequence(seq) {
+      $('#drillBody').innerHTML =
+        '<div class="color-stage">' +
+          '<p class="stage-status">看色块依次亮起</p>' +
+          '<p class="stage-sub">' + seq.length + ' 个颜色 · 记住顺序</p>' +
+          '<div class="color-show"><span class="color-block" id="colorBlock"></span></div>' +
+          '<div class="color-grid">' + COLOR_SET.map((c) =>
+            '<button class="color-btn" type="button" data-hex="' + c.hex + '" aria-label="' + c.name + '色" disabled><i style="background:' + c.hex + '"></i></button>'
+          ).join('') + '</div>' +
+        '</div>';
+      const block = $('#colorBlock');
+      const tiles = $$('.color-btn');
+      let accepting = false;
+      let input = [];
+
+      seq.forEach((c, i) => {
+        ctl.timeout(() => {
+          block.style.background = c.hex;
+          ui.sound.tap(i);
+          ctl.timeout(() => { block.style.background = 'transparent'; }, 480);
+        }, 600 + i * perMs);
+      });
+
+      ctl.timeout(() => {
+        tiles.forEach((t) => { t.disabled = false; });
+        accepting = true;
+        const st = $('.stage-status'); if (st) st.textContent = '轮到你了，按顺序点颜色';
+        const sub = $('.stage-sub'); if (sub) sub.textContent = '共 ' + seq.length + ' 个';
+      }, 600 + seq.length * perMs + 200);
+
+      tiles.forEach((tile) => {
+        tile.addEventListener('click', () => {
+          if (!accepting || current.phase !== 'playing') return;
+          if (tile.dataset.hex === seq[input.length].hex) {
+            input.push(tile.dataset.hex);
+            tile.classList.add('lit');
+            ui.sound.tap(input.length - 1);
+            ui.haptic(6);
+            ctl.timeout(() => tile.classList.remove('lit'), 260);
+            if (input.length === seq.length) {
+              accepting = false;
+              correct += 1;
+              bestSpan = Math.max(bestSpan, span);
+              span += 1;
+              const st = $('.stage-status'); if (st) st.textContent = '很好。下一轮会多一个颜色。';
+              ui.sound.correct();
+              ctl.timeout(nextRound, 950);
+            }
+          } else {
+            accepting = false;
+            tile.classList.add('miss');
+            ui.sound.wrong();
+            ui.haptic([20, 40, 20]);
+            const st = $('.stage-status'); if (st) st.textContent = '顺序断了，看看完整的序列。';
+            ctl.timeout(() => {
+              tile.classList.remove('miss');
+              flash(seq, 0, () => ctl.timeout(nextRound, 300));
+            }, 520);
+          }
+        });
+      });
+
+      function flash(list, idx, done) {
+        if (idx >= list.length) return done();
+        block.style.background = list[idx].hex;
+        ui.sound.tap(idx);
+        ctl.timeout(() => {
+          block.style.background = 'transparent';
+          ctl.timeout(() => flash(list, idx + 1, done), 150);
+        }, 420);
+      }
+    }
+
+    nextRound();
+  }
+
+  // ---------------- chain ----------------
+  function startChain() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('chain', current.level);
+    const rounds = diff.rounds || 4;
+    const SHOW = diff.showMs || 1500;
+    let count = diff.count || 4, round = 0, correct = 0, bestCount = 0;
+
+    const pool = [];
+    (Yike.data.wordGroups || []).forEach((g) => {
+      (g.words || []).forEach((w) => pool.push(w));
+    });
+
+    function finish() {
+      const score = Math.max(0, Math.min(100, Math.round(Math.max(0, bestCount - 3) / 3 * 80 + (correct / rounds) * 20)));
+      finishGame('chain', {
+        score,
+        metric: { count: bestCount, rounds, correct },
+        details: [
+          { label: '最长词链', value: bestCount ? bestCount + ' 词' : '未完成' },
+          { label: '答对轮次', value: correct + ' / ' + rounds },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', ((round - 1) / rounds) * 100);
+      const seq = sample(pool, Math.min(count, pool.length));
+      playSequence(seq);
+    }
+
+    function playSequence(seq) {
+      $('#drillBody').innerHTML =
+        '<div class="chain-stage">' +
+          '<p class="stage-status">记住这一串词的顺序</p>' +
+          '<p class="stage-sub">' + seq.length + ' 个词 · 稍后按序点回</p>' +
+          '<div class="chain-show" id="chainShow">' + seq.map((w, i) =>
+            '<span class="chain-chip"><b>' + (i + 1) + '</b>' + esc(w) + '</span>'
+          ).join('') + '</div>' +
+          '<div class="chain-pool" id="chainPool"></div>' +
+        '</div>';
+      const show = $('#chainShow');
+      const poolEl = $('#chainPool');
+      let accepting = false;
+      let input = [];
+
+      ctl.timeout(() => {
+        show.innerHTML = '';
+        const st = $('.stage-status'); if (st) st.textContent = '轮到你了，按顺序点回这些词';
+        const sub = $('.stage-sub'); if (sub) sub.textContent = '共 ' + seq.length + ' 个词';
+        poolEl.innerHTML = shuffle(seq.slice()).map((w) =>
+          '<button class="chain-btn" type="button" data-w="' + esc(w) + '">' + esc(w) + '</button>'
+        ).join('');
+        const btns = $$('.chain-btn');
+        btns.forEach((b) => { b.disabled = false; });
+        accepting = true;
+        btns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!accepting || current.phase !== 'playing') return;
+            const w = btn.dataset.w;
+            if (w === seq[input.length]) {
+              input.push(w);
+              btn.classList.add('lit');
+              ui.sound.tap(input.length - 1);
+              ui.haptic(6);
+              ctl.timeout(() => btn.classList.remove('lit'), 260);
+              if (input.length === seq.length) {
+                accepting = false;
+                correct += 1;
+                bestCount = Math.max(bestCount, count);
+                count += 1;
+                const st = $('.stage-status'); if (st) st.textContent = '很好。下一轮会多一个词。';
+                ui.sound.correct();
+                ctl.timeout(nextRound, 950);
+              }
+            } else {
+              accepting = false;
+              btn.classList.add('miss');
+              ui.sound.wrong();
+              ui.haptic([20, 40, 20]);
+              const st = $('.stage-status'); if (st) st.textContent = '顺序断了，再看看原链。';
+              ctl.timeout(() => {
+                btn.classList.remove('miss');
+                flash(seq, 0, () => ctl.timeout(nextRound, 300));
+              }, 520);
+            }
+          });
+        });
+      }, SHOW);
+
+      function flash(list, idx, done) {
+        if (idx >= list.length) return done();
+        show.innerHTML = '<span class="chain-chip"><b>' + (idx + 1) + '</b>' + esc(list[idx]) + '</span>';
+        ui.sound.tap(idx);
+        ctl.timeout(() => {
+          show.innerHTML = '';
+          ctl.timeout(() => flash(list, idx + 1, done), 150);
+        }, 420);
+      }
+    }
+
+    nextRound();
   }
 
   // ---------------- shared finish / result ----------------
@@ -1349,13 +1873,14 @@
     const duration = Math.max(1, Math.round((Date.now() - current.startedAt) / 1000));
     let saved = null;
     try {
-      saved = Yike.store.record({ type, score: payload.score, duration, metric: payload.metric });
+      saved = Yike.store.record({ type, score: payload.score, duration, metric: payload.metric, level: current.level });
     } catch (e) {
       saved = null;
     }
     showResult(type, payload.score, payload.details, saved, duration);
     if (payload.score >= 85 || (saved && saved.isBest)) ui.confetti();
-    ui.sound.complete();
+    if (saved && saved.isBest) ui.sound.best();
+    else ui.sound.complete();
   }
 
   function showResult(type, score, details, saved, duration) {
