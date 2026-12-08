@@ -3,6 +3,7 @@
   const Yike = (window.Yike = window.Yike || {});
   const KEY = 'yike.memory.v1';
   const LIMIT = 800;
+  const NEW20 = ['addup', 'sentence', 'position', 'rotate', 'diff', 'gseq', 'occlude', 'sort', 'idiom', 'antonym', 'category', 'pairup', 'dual', 'disturb', 'rhythm', 'colorlight', 'glance', 'switch', 'timeest', 'countest'];
 
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
   const round = (n) => Math.round(n);
@@ -65,7 +66,27 @@
     direction: { span: [0, 30], rounds: [0, 9], correct: [0, 9] },
     color: { span: [0, 30], rounds: [0, 9], correct: [0, 9] },
     chain: { count: [0, 30], rounds: [0, 9], correct: [0, 9] },
-    tone: { count: [0, 30], rounds: [0, 9], correct: [0, 9] }
+    tone: { count: [0, 30], rounds: [0, 9], correct: [0, 9] },
+    addup: { maxAdd: [0, 30], rounds: [0, 60], correct: [0, 60] },
+    sentence: { span: [0, 30], rounds: [0, 60], correct: [0, 60] },
+    position: { span: [0, 40], rounds: [0, 60], correct: [0, 60] },
+    rotate: { rounds: [0, 60], correct: [0, 60] },
+    diff: { diffs: [0, 20], rounds: [0, 60], correct: [0, 60] },
+    gseq: { rounds: [0, 60], correct: [0, 60] },
+    occlude: { rounds: [0, 60], correct: [0, 60] },
+    sort: { rounds: [0, 60], correct: [0, 60] },
+    idiom: { rounds: [0, 60], correct: [0, 60] },
+    antonym: { rounds: [0, 60], correct: [0, 60] },
+    category: { rounds: [0, 60], correct: [0, 60] },
+    pairup: { pairs: [0, 20], rounds: [0, 60], correct: [0, 60] },
+    dual: { hits: [0, 60], rounds: [0, 60], misses: [0, 60] },
+    disturb: { trials: [0, 60], correct: [0, 60] },
+    rhythm: { rounds: [0, 60], correct: [0, 60] },
+    colorlight: { trials: [0, 60], correct: [0, 60] },
+    glance: { count: [0, 50], rounds: [0, 60], correct: [0, 60] },
+    switch: { trials: [0, 60], correct: [0, 60] },
+    timeest: { rounds: [0, 60], correct: [0, 60] },
+    countest: { rounds: [0, 60], correct: [0, 60] }
   };
 
   function sanitizeMetric(type, raw) {
@@ -165,6 +186,24 @@
     if (type === 'stroop') return (a.accuracy || 0) > (b.accuracy || 0) + 0.0001 || (Math.abs((a.accuracy || 0) - (b.accuracy || 0)) <= 0.0001 && (a.avgMs || 9999) < (b.avgMs || 9999));
     if (type === 'track') return (a.hits || 0) > (b.hits || 0);
     if (type === 'chain' || type === 'tone') return (a.count || 0) > (b.count || 0);
+    if (type === 'addup') return (a.maxAdd || 0) > (b.maxAdd || 0);
+    if (type === 'sentence' || type === 'position') return (a.span || 0) > (b.span || 0);
+    if (type === 'diff') return (a.diffs || 0) > (b.diffs || 0);
+    if (type === 'pairup') return (a.pairs || 0) > (b.pairs || 0);
+    if (type === 'glance') return (a.count || 0) > (b.count || 0);
+    if (type === 'dual') return (a.hits || 0) > (b.hits || 0) || ((a.hits || 0) === (b.hits || 0) && (a.misses || 0) < (b.misses || 0));
+    if (type === 'disturb' || type === 'colorlight' || type === 'switch') {
+      const ar = (a.correct || 0) / Math.max(1, a.trials || 0);
+      const br = (b.correct || 0) / Math.max(1, b.trials || 0);
+      if (Math.abs(ar - br) > 0.0001) return ar > br;
+      return (a.correct || 0) > (b.correct || 0);
+    }
+    if (['rotate', 'gseq', 'occlude', 'sort', 'idiom', 'antonym', 'category', 'timeest', 'countest', 'rhythm'].indexOf(type) >= 0) {
+      const ar = (a.correct || 0) / Math.max(1, a.rounds || 0);
+      const br = (b.correct || 0) / Math.max(1, b.rounds || 0);
+      if (Math.abs(ar - br) > 0.0001) return ar > br;
+      return (a.correct || 0) > (b.correct || 0);
+    }
     return (a.span || 0) > (b.span || 0);
   }
 
@@ -205,6 +244,38 @@
       return { value: pct(speed * (0.55 + 0.45 * acc)), display: ms + ' ms', detail: '平均反应 · 正确率 ' + Math.round(acc * 100) + '%' };
     }
     if (type === 'track') return { value: pct(((best.hits || 0) / 22) * 100), display: (best.hits || 0) + ' 次', detail: '30 秒命中次数' };
+    if (type === 'addup') {
+      const m = best.maxAdd || 0;
+      const acc = (best.rounds || 0) ? (best.correct || 0) / best.rounds : 0;
+      return { value: pct(Math.max(8, m * 8 + acc * 35 + (best.score || 0) * 0.15)), display: m + ' 连加', detail: '最长连加个数' };
+    }
+    if (type === 'sentence' || type === 'position') {
+      const span = best.span || 0;
+      const acc = (best.rounds || 0) ? (best.correct || 0) / best.rounds : 0;
+      return { value: pct(Math.max(8, span * 7 + acc * 30 + (best.score || 0) * 0.15)), display: span + (type === 'sentence' ? ' 词' : ' 格'), detail: type === 'sentence' ? '最长句子词数' : '一次记住的格数' };
+    }
+    if (type === 'diff') return { value: pct(Math.max(8, (best.diffs || 0) * 10 + (best.score || 0) * 0.2)), display: (best.diffs || 0) + ' 处', detail: '单轮找出差异数' };
+    if (type === 'pairup') return { value: pct(Math.max(8, (best.pairs || 0) * 10 + (best.score || 0) * 0.2)), display: (best.pairs || 0) + ' 对', detail: '单轮配对成功数' };
+    if (type === 'glance') return { value: pct(Math.max(8, (best.count || 0) * 8 + (best.score || 0) * 0.2)), display: (best.count || 0) + ' 个', detail: '单次数对的亮格' };
+    if (type === 'dual') {
+      const hits = best.hits || 0;
+      return { value: pct(hits ? (hits / Math.max(1, best.rounds || 0)) * 100 : (best.score || 0)), display: hits + ' 中', detail: '双目标命中次数' };
+    }
+    if (type === 'disturb' || type === 'colorlight' || type === 'switch') {
+      const trials = best.trials || 0;
+      const acc = trials ? (best.correct || 0) / trials : 0;
+      return { value: pct(Math.max(8, acc * 100)), display: '命中 ' + Math.round(acc * 100) + '%', detail: '搜索反应正确率' };
+    }
+    if (['rotate', 'gseq', 'occlude', 'sort', 'idiom', 'antonym', 'category', 'timeest', 'countest', 'rhythm'].indexOf(type) >= 0) {
+      const rounds = best.rounds || 0;
+      const acc = rounds ? (best.correct || 0) / rounds : 0;
+      const detailMap = {
+        rotate: '旋转朝向正确率', gseq: '图形规律正确率', occlude: '遮挡辨认正确率', sort: '图形分类正确率',
+        idiom: '成语接龙正确率', antonym: '反义词正确率', category: '类别速记正确率',
+        timeest: '时间估计正确率', countest: '数量估计正确率', rhythm: '节奏模仿正确率'
+      };
+      return { value: pct(Math.max(8, acc * 100)), display: '正确 ' + (best.correct || 0) + '/' + rounds, detail: detailMap[type] };
+    }
     return { value: pct(100 - Math.max(0, (best.seconds || 0) - 25) * 2.2), display: (best.seconds || 0) + ' 秒', detail: '最快完成时间' };
   }
 
@@ -391,6 +462,13 @@
     a.newFour = ['direction', 'color', 'chain', 'tone'].every((t) => sessionsOf(t).length > 0);
     a.hardStroop = hardOf('stroop').some((s) => (s.metric.accuracy || 0) >= 0.9);
     a.hardReact = hardOf('react').some((s) => (s.metric.accuracy || 0) >= 0.8 && (s.metric.avgMs || 0) <= 400);
+    const perceptionSessions = state.sessions.filter((s) => {
+      const ex = Yike.data.exercises[s.type];
+      return !!(ex && ex.cat === 'perception');
+    });
+    a.percFirst = perceptionSessions.length >= 1;
+    a.perc3 = perceptionSessions.length >= 3;
+    a.new20 = NEW20.every((t) => sessionsOf(t).length > 0);
     return Yike.data.achievementDefs.map((d) => ({ ...d, unlocked: !!a[d.id] }));
   }
 

@@ -56,6 +56,20 @@
     if (type === 'color') return (b.span || 0) + ' 色';
     if (type === 'chain') return (b.count || 0) + ' 词';
     if (type === 'tone') return (b.count || 0) + ' 音';
+    if (type === 'addup') return (b.maxAdd || 0) + ' 连加';
+    if (type === 'sentence') return (b.span || 0) + ' 词';
+    if (type === 'position') return (b.span || 0) + ' 格';
+    if (type === 'diff') return (b.diffs || 0) + ' 处';
+    if (type === 'pairup') return (b.pairs || 0) + ' 对';
+    if (type === 'glance') return (b.count || 0) + ' 个';
+    if (type === 'dual') return (b.hits || 0) + ' 中';
+    if (type === 'disturb' || type === 'colorlight' || type === 'switch') {
+      const t = b.trials || 0;
+      return '命中 ' + Math.round(t ? ((b.correct || 0) / t) * 100 : 0) + '%';
+    }
+    if (['rotate', 'gseq', 'occlude', 'sort', 'idiom', 'antonym', 'category', 'timeest', 'countest', 'rhythm'].indexOf(type) >= 0) {
+      return '正确 ' + (b.correct || 0) + '/' + (b.rounds || 0);
+    }
     return (b.seconds || 0) + ' 秒';
   }
 
