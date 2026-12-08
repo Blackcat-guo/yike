@@ -161,6 +161,26 @@
     else if (type === 'stroop') startStroop();
     else if (type === 'react') startReact();
     else if (type === 'track') startTrack();
+    else if (type === 'addup') startAddup();
+    else if (type === 'sentence') startSentence();
+    else if (type === 'position') startPosition();
+    else if (type === 'rotate') startRotate();
+    else if (type === 'diff') startDiff();
+    else if (type === 'gseq') startGseq();
+    else if (type === 'occlude') startOcclude();
+    else if (type === 'sort') startSort();
+    else if (type === 'idiom') startIdiom();
+    else if (type === 'antonym') startAntonym();
+    else if (type === 'category') startCategory();
+    else if (type === 'pairup') startPairup();
+    else if (type === 'dual') startDual();
+    else if (type === 'disturb') startDisturb();
+    else if (type === 'rhythm') startRhythm();
+    else if (type === 'colorlight') startColorlight();
+    else if (type === 'glance') startGlance();
+    else if (type === 'switch') startSwitch();
+    else if (type === 'timeest') startTimeest();
+    else if (type === 'countest') startCountest();
   }
 
   // ---------------- digit / reverse ----------------
@@ -1864,6 +1884,1238 @@
     nextRound();
   }
 
+  // ---------------- 20 games · shared helpers ----------------
+  function randInt(min, max) { return min + Math.floor(Math.random() * (max - min + 1)); }
+  function range(n) { return Array.from({ length: n }, (_, i) => i); }
+  function shapeSvg(d, cls) { return '<svg class="' + (cls || 'shape-svg') + '" viewBox="0 0 100 100" aria-hidden="true"><path d="' + d + '"></path></svg>'; }
+  function numberChoices(correct, spread, count, min, max) {
+    const set = new Set([correct]);
+    let guard = 0;
+    while (set.size < count && guard++ < 120) {
+      const v = correct + randInt(-spread, spread);
+      if (v >= min && v <= max && v !== correct) set.add(v);
+    }
+    let v = min;
+    while (set.size < count) { if (v !== correct) set.add(v); v += 1; }
+    return shuffle(Array.from(set));
+  }
+  function roundPct(round, rounds) { return ((round - 1) / Math.max(1, rounds)) * 100; }
+  function finishByCorrect(type, rounds, correct, metric, details) {
+    const score = Math.max(0, Math.min(100, Math.round((correct / Math.max(1, rounds)) * 100)));
+    finishGame(type, {
+      score,
+      metric: Object.assign({ rounds, correct }, metric || {}),
+      details: details || [
+        { label: '答对轮次', value: correct + ' / ' + rounds },
+        { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+      ]
+    });
+  }
+  function choicesBox(values, cls) {
+    return '<div class="' + (cls || 'choice-row') + '">' + values.map((v) =>
+      '<button class="choice-btn" type="button" data-value="' + esc(String(v)) + '">' + esc(String(v)) + '</button>'
+    ).join('') + '</div>';
+  }
+  function bindChoice(box, answer, onRight, onWrong) {
+    const buttons = Array.from(box.querySelectorAll('.choice-btn'));
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (current.phase !== 'playing') return;
+        buttons.forEach((b) => { b.disabled = true; });
+        if (String(btn.dataset.value) === String(answer)) {
+          btn.classList.add('is-correct');
+          if (onRight) onRight();
+        } else {
+          btn.classList.add('is-wrong');
+          if (onWrong) onWrong();
+        }
+      });
+    });
+  }
+
+  // ---------------- addup ----------------
+  function startAddup() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('addup', current.level);
+    const rounds = diff.rounds || 5;
+    let span = diff.start || 4, round = 0, correct = 0, maxAdd = 0;
+    function finish() {
+      const score = Math.max(0, Math.min(100, Math.round((correct / rounds) * 75 + Math.min(25, maxAdd * 4))));
+      finishGame('addup', {
+        score,
+        metric: { maxAdd, rounds, correct },
+        details: [
+          { label: '最长连加', value: maxAdd ? maxAdd + ' 个' : '未完成' },
+          { label: '答对轮次', value: correct + ' / ' + rounds },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const seq = Array.from({ length: span }, () => randInt(1, 9));
+      const sum = seq.reduce((a, b) => a + b, 0);
+      $('#drillBody').innerHTML =
+        '<div class="addup-stage">' +
+          '<p class="stage-status">记住每个数字，在心里累加</p>' +
+          '<p class="stage-sub">' + span + ' 个数字 · 全部消失后选出总和</p>' +
+          '<div class="addup-display" id="addupShow"></div>' +
+          '<div class="addup-options" id="addupOptions"></div>' +
+        '</div>';
+      const show = $('#addupShow');
+      seq.forEach((n, i) => {
+        ctl.timeout(() => {
+          show.innerHTML = '<span class="addup-num">' + n + '</span>';
+          ui.sound.tap(i);
+          ctl.timeout(() => { show.innerHTML = ''; }, Math.max(180, diff.perMs * 0.62));
+        }, 420 + i * diff.perMs);
+      });
+      ctl.timeout(() => {
+        show.innerHTML = '<span class="addup-ask">总和是？</span>';
+        const box = $('#addupOptions');
+        box.innerHTML = choicesBox(numberChoices(sum, 7, 4, 3, 60));
+        bindChoice(box, sum, () => {
+          correct += 1; maxAdd = Math.max(maxAdd, span); span += 1;
+          $('.stage-status').textContent = '正确。下一轮多一个数字。';
+          ui.sound.correct(); ui.haptic(8);
+          ctl.timeout(nextRound, 760);
+        }, () => {
+          $('.stage-status').textContent = '总和是 ' + sum + '，下一轮再试。';
+          ui.sound.wrong(); ui.haptic([20, 40, 20]);
+          ctl.timeout(nextRound, 1150);
+        });
+      }, 420 + seq.length * diff.perMs + 220);
+    }
+    nextRound();
+  }
+
+  // ---------------- sentence ----------------
+  function startSentence() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('sentence', current.level);
+    const rounds = diff.rounds || 5;
+    let span = diff.start || 4, round = 0, correct = 0, bestSpan = 0;
+    function finish() {
+      const score = Math.max(0, Math.min(100, Math.round(Math.max(0, bestSpan - 2) / 7 * 75 + (correct / rounds) * 25)));
+      finishGame('sentence', {
+        score,
+        metric: { span: bestSpan, rounds, correct },
+        details: [
+          { label: '最长句子', value: bestSpan ? bestSpan + ' 词' : '未完成' },
+          { label: '答对轮次', value: correct + ' / ' + rounds },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const group = Yike.data.wordGroups[randInt(0, Yike.data.wordGroups.length - 1)];
+      const words = sample(group.words, span);
+      $('#drillBody').innerHTML =
+        '<div class="sentence-stage">' +
+          '<p class="stage-status">记住这句话</p>' +
+          '<p class="stage-sub">' + span + ' 个词 · 稍后按原序点回</p>' +
+          '<div class="sentence-show" id="sentenceShow">' + esc(words.join('，')) + '</div>' +
+          '<div class="sentence-pool" id="sentencePool"></div>' +
+        '</div>';
+      const show = $('#sentenceShow');
+      ctl.timeout(() => {
+        show.classList.add('is-hidden');
+        show.textContent = '句子散开了';
+        const extras = sample(group.words.filter((w) => words.indexOf(w) < 0), Math.min(3, group.words.length - words.length));
+        const pool = shuffle(words.concat(extras));
+        const box = $('#sentencePool');
+        box.innerHTML = pool.map((w) => '<button class="word-chip" type="button" data-word="' + esc(w) + '">' + esc(w) + '</button>').join('');
+        let cursor = 0;
+        const chips = Array.from(box.querySelectorAll('.word-chip'));
+        chips.forEach((chip) => {
+          chip.addEventListener('click', () => {
+            if (current.phase !== 'playing') return;
+            if (chip.dataset.word === words[cursor]) {
+              chip.classList.add('is-picked');
+              chip.disabled = true;
+              cursor += 1;
+              ui.sound.tap(cursor - 1);
+              if (cursor >= words.length) {
+                correct += 1; bestSpan = Math.max(bestSpan, span); span += 1;
+                $('.stage-status').textContent = '复述正确，下一句会更长。';
+                ui.sound.correct(); ui.haptic(8);
+                ctl.timeout(nextRound, 900);
+              }
+            } else {
+              chips.forEach((c) => { c.disabled = true; });
+              chip.classList.add('is-wrong');
+              $('.stage-status').textContent = '顺序断了，原句是「' + words.join('，') + '」。';
+              ui.sound.wrong(); ui.haptic([20, 40, 20]);
+              ctl.timeout(nextRound, 1400);
+            }
+          });
+        });
+      }, 500 + span * diff.perMs);
+    }
+    nextRound();
+  }
+
+  // ---------------- position ----------------
+  function startPosition() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('position', current.level);
+    const rounds = diff.rounds || 5;
+    const SIZE = 16;
+    let span = diff.start || 4, round = 0, correct = 0, bestSpan = 0;
+    function finish() {
+      const score = Math.max(0, Math.min(100, Math.round(Math.max(0, bestSpan - 2) / 8 * 75 + (correct / rounds) * 25)));
+      finishGame('position', {
+        score,
+        metric: { span: bestSpan, rounds, correct },
+        details: [
+          { label: '最长记住', value: bestSpan ? bestSpan + ' 格' : '未完成' },
+          { label: '答对轮次', value: correct + ' / ' + rounds },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const lit = sample(range(SIZE), span);
+      $('#drillBody').innerHTML =
+        '<div class="position-stage">' +
+          '<p class="stage-status">记住亮起的格子</p>' +
+          '<p class="stage-sub">' + span + ' 格 · 熄灭后全部点回</p>' +
+          '<div class="position-grid" id="positionGrid">' + range(SIZE).map((i) =>
+            '<button class="position-cell" type="button" data-i="' + i + '" disabled></button>'
+          ).join('') + '</div>' +
+        '</div>';
+      const cells = Array.from($('#positionGrid').querySelectorAll('.position-cell'));
+      lit.forEach((i) => cells[i].classList.add('is-lit'));
+      const showMs = diff.baseMs + diff.perCell * span;
+      ctl.timeout(() => {
+        lit.forEach((i) => cells[i].classList.remove('is-lit'));
+        cells.forEach((c) => { c.disabled = false; });
+        $('.stage-status').textContent = '轮到你了，点出刚才亮过的格子';
+        let found = 0, wrong = false;
+        cells.forEach((cell) => {
+          cell.addEventListener('click', () => {
+            if (current.phase !== 'playing' || wrong) return;
+            const idx = Number(cell.dataset.i);
+            if (lit.indexOf(idx) >= 0 && !cell.classList.contains('is-found')) {
+              cell.classList.add('is-found');
+              found += 1;
+              ui.sound.tap(found - 1);
+              if (found >= lit.length) {
+                correct += 1; bestSpan = Math.max(bestSpan, span); span += 1;
+                $('.stage-status').textContent = '全部找回，下一轮多一格。';
+                ui.sound.correct(); ui.haptic(8);
+                ctl.timeout(nextRound, 900);
+              }
+            } else {
+              wrong = true;
+              cell.classList.add('is-wrong');
+              cells.forEach((c) => { c.disabled = true; });
+              lit.forEach((i) => cells[i].classList.add('is-missed'));
+              $('.stage-status').textContent = '点错了，亮过的位置已经标出。';
+              ui.sound.wrong(); ui.haptic([20, 40, 20]);
+              ctl.timeout(nextRound, 1400);
+            }
+          });
+        });
+      }, showMs);
+    }
+    nextRound();
+  }
+
+  // ---------------- rotate ----------------
+  function startRotate() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('rotate', current.level);
+    const rounds = diff.rounds || 5;
+    const angles = [0, 90, 180, 270];
+    let round = 0, correct = 0;
+    function finish() { finishByCorrect('rotate', rounds, correct, {}, [
+      { label: '答对题数', value: correct + ' / ' + rounds },
+      { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+    ]); }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const set = Yike.data.shapeSets[randInt(0, Yike.data.shapeSets.length - 1)];
+      const path = set[randInt(0, set.length - 1)];
+      const angle = angles[randInt(0, 3)];
+      $('#drillBody').innerHTML =
+        '<div class="rotate-stage">' +
+          '<p class="stage-status">看清这个图形的朝向</p>' +
+          '<p class="stage-sub">它转到了哪个角度？</p>' +
+          '<div class="rotate-show" id="rotateShow"><div class="rotate-figure" style="transform:rotate(' + angle + 'deg)">' + shapeSvg(path) + '</div></div>' +
+          '<div class="rotate-options" id="rotateOptions"></div>' +
+        '</div>';
+      ctl.timeout(() => {
+        $('#rotateShow').classList.add('is-ask');
+        const box = $('#rotateOptions');
+        const opts = shuffle(angles.slice());
+        box.innerHTML = opts.map((a) =>
+          '<button class="rotate-opt" type="button" data-angle="' + a + '"><span class="rotate-mini" style="transform:rotate(' + a + 'deg)">' + shapeSvg(path) + '</span></button>'
+        ).join('');
+        box.querySelectorAll('.rotate-opt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (current.phase !== 'playing') return;
+            box.querySelectorAll('.rotate-opt').forEach((b) => { b.disabled = true; });
+            if (Number(btn.dataset.angle) === angle) {
+              btn.classList.add('is-correct'); correct += 1;
+              $('.stage-status').textContent = '朝向判断正确。';
+              ui.sound.correct(); ui.haptic(6);
+            } else {
+              btn.classList.add('is-wrong');
+              $('.stage-status').textContent = '正确角度是 ' + angle + '°。';
+              ui.sound.wrong(); ui.haptic([18, 36, 18]);
+            }
+            ctl.timeout(nextRound, 950);
+          });
+        });
+      }, diff.showMs);
+    }
+    nextRound();
+  }
+
+  // ---------------- diff ----------------
+  function startDiff() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('diff', current.level);
+    const rounds = diff.rounds || 4;
+    const grid = diff.grid || 5;
+    let round = 0, correct = 0, bestDiffs = 0;
+    function finish() {
+      const score = Math.max(0, Math.min(100, Math.round((correct / rounds) * 70 + Math.min(30, bestDiffs * 6))));
+      finishGame('diff', {
+        score,
+        metric: { diffs: bestDiffs, rounds, correct },
+        details: [
+          { label: '最多差异', value: bestDiffs + ' 处' },
+          { label: '答对轮次', value: correct + ' / ' + rounds },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const total = grid * grid;
+      const base = range(total).map((i) => (i * 7 + 3) % 5);
+      const diffIdx = sample(range(total), diff.diffs || 3);
+      $('#drillBody').innerHTML =
+        '<div class="diff-stage">' +
+          '<p class="stage-status">点出右边所有不同的格子</p>' +
+          '<p class="stage-sub">共 ' + diffIdx.length + ' 处差异</p>' +
+          '<div class="diff-panels">' +
+            '<div class="diff-panel" style="--cols:' + grid + '">' + base.map((v) => '<span class="diff-cell diff-cell--' + v + '"></span>').join('') + '</div>' +
+            '<div class="diff-panel" id="diffRight" style="--cols:' + grid + '">' + base.map((v, i) =>
+              '<button class="diff-cell diff-cell--' + (diffIdx.indexOf(i) >= 0 ? (v + 2) % 5 : v) + '" type="button" data-i="' + i + '"></button>'
+            ).join('') + '</div>' +
+          '</div>' +
+        '</div>';
+      const box = $('#diffRight');
+      const found = new Set();
+      let wrong = 0;
+      box.querySelectorAll('.diff-cell').forEach((cell) => {
+        cell.addEventListener('click', () => {
+          if (current.phase !== 'playing') return;
+          const i = Number(cell.dataset.i);
+          if (cell.classList.contains('is-found')) return;
+          if (diffIdx.indexOf(i) >= 0) {
+            cell.classList.add('is-found');
+            found.add(i);
+            ui.sound.tap(found.size - 1);
+            ui.haptic(5);
+            if (found.size >= diffIdx.length) {
+              box.querySelectorAll('.diff-cell').forEach((c) => { c.disabled = true; });
+              if (wrong === 0) { correct += 1; }
+              bestDiffs = Math.max(bestDiffs, diffIdx.length);
+              $('.stage-status').textContent = wrong === 0 ? '全部找齐。' : '找齐了，但点错过 ' + wrong + ' 次。';
+              if (wrong === 0) { ui.sound.correct(); } else { ui.sound.tap(0); }
+              ctl.timeout(nextRound, 950);
+            }
+          } else {
+            wrong += 1;
+            cell.classList.add('is-wrong');
+            ui.sound.wrong();
+            ui.haptic([14, 28, 14]);
+            ctl.timeout(() => cell.classList.remove('is-wrong'), 380);
+          }
+        });
+      });
+    }
+    nextRound();
+  }
+
+  // ---------------- gseq ----------------
+  function startGseq() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('gseq', current.level);
+    const rounds = diff.rounds || 5;
+    let round = 0, correct = 0;
+    function finish() { finishByCorrect('gseq', rounds, correct, {}, [
+      { label: '答对题数', value: correct + ' / ' + rounds },
+      { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+    ]); }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const set = Yike.data.shapeSets[randInt(0, Yike.data.shapeSets.length - 1)];
+      const start = randInt(0, set.length - 1);
+      const step = randInt(1, 3);
+      const len = diff.len || 4;
+      const seq = [];
+      for (let i = 0; i < len; i++) seq.push((start + i * step) % set.length);
+      const answer = (start + len * step) % set.length;
+      $('#drillBody').innerHTML =
+        '<div class="gseq-stage">' +
+          '<p class="stage-status">找出图形的规律</p>' +
+          '<p class="stage-sub">下一个应该是什么？</p>' +
+          '<div class="gseq-track" id="gseqTrack">' + seq.map((idx) => '<span class="gseq-item">' + shapeSvg(set[idx]) + '</span>').join('') + '<span class="gseq-item gseq-q">?</span></div>' +
+          '<div class="gseq-options" id="gseqOptions"></div>' +
+        '</div>';
+      ctl.timeout(() => {
+        const box = $('#gseqOptions');
+        const candidates = shuffle([answer].concat(sample(range(set.length).filter((i) => i !== answer), Math.min(3, set.length - 1))));
+        box.innerHTML = candidates.map((idx) => '<button class="gseq-opt" type="button" data-idx="' + idx + '">' + shapeSvg(set[idx]) + '</button>').join('');
+        box.querySelectorAll('.gseq-opt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (current.phase !== 'playing') return;
+            box.querySelectorAll('.gseq-opt').forEach((b) => { b.disabled = true; });
+            if (Number(btn.dataset.idx) === answer) {
+              btn.classList.add('is-correct'); correct += 1;
+              $('.stage-status').textContent = '规律找对了。';
+              ui.sound.correct(); ui.haptic(6);
+            } else {
+              btn.classList.add('is-wrong');
+              $('.stage-status').textContent = '正确的下一项已经标出。';
+              box.querySelectorAll('.gseq-opt').forEach((b) => { if (Number(b.dataset.idx) === answer) b.classList.add('is-correct'); });
+              ui.sound.wrong(); ui.haptic([18, 36, 18]);
+            }
+            ctl.timeout(nextRound, 1000);
+          });
+        });
+      }, 600 + len * 260);
+    }
+    nextRound();
+  }
+
+  // ---------------- occlude ----------------
+  function startOcclude() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('occlude', current.level);
+    const rounds = diff.rounds || 5;
+    let round = 0, correct = 0;
+    function finish() { finishByCorrect('occlude', rounds, correct, {}, [
+      { label: '答对题数', value: correct + ' / ' + rounds },
+      { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+    ]); }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const set = Yike.data.shapeSets[randInt(0, Yike.data.shapeSets.length - 1)];
+      const path = set[randInt(0, set.length - 1)];
+      const candidates = shuffle([path].concat(sample(set.filter((d) => d !== path), 3)));
+      $('#drillBody').innerHTML =
+        '<div class="occlude-stage">' +
+          '<p class="stage-status">记住这个图形</p>' +
+          '<p class="stage-sub">它很快会被遮住</p>' +
+          '<div class="occlude-show" id="occludeShow">' + shapeSvg(path) + '<span class="occlude-cover" id="occludeCover">?</span></div>' +
+          '<div class="occlude-options" id="occludeOptions"></div>' +
+        '</div>';
+      ctl.timeout(() => {
+        $('#occludeCover').classList.add('is-on');
+        const box = $('#occludeOptions');
+        box.innerHTML = candidates.map((d) => '<button class="occlude-opt" type="button" data-path="' + esc(d) + '">' + shapeSvg(d) + '</button>').join('');
+        box.querySelectorAll('.occlude-opt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (current.phase !== 'playing') return;
+            box.querySelectorAll('.occlude-opt').forEach((b) => { b.disabled = true; });
+            if (btn.dataset.path === path) {
+              btn.classList.add('is-correct'); correct += 1;
+              $('.stage-status').textContent = '就是它。';
+              ui.sound.correct(); ui.haptic(6);
+            } else {
+              btn.classList.add('is-wrong');
+              $('.stage-status').textContent = '刚才的图形已经标出。';
+              box.querySelectorAll('.occlude-opt').forEach((b) => { if (b.dataset.path === path) b.classList.add('is-correct'); });
+              ui.sound.wrong(); ui.haptic([18, 36, 18]);
+            }
+            ctl.timeout(nextRound, 980);
+          });
+        });
+      }, diff.showMs);
+    }
+    nextRound();
+  }
+
+  // ---------------- sort ----------------
+  function startSort() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('sort', current.level);
+    const rounds = diff.rounds || 5;
+    let round = 0, correct = 0;
+    const bins = [
+      { name: '基础几何', set: 0 }, { name: '方向箭头', set: 1 },
+      { name: '圆润造型', set: 2 }, { name: '组合图形', set: 3 }
+    ];
+    function finish() { finishByCorrect('sort', rounds, correct, {}, [
+      { label: '答对题数', value: correct + ' / ' + rounds },
+      { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+    ]); }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const correctBin = randInt(0, bins.length - 1);
+      const path = Yike.data.shapeSets[bins[correctBin].set][randInt(0, 7)];
+      const opts = shuffle([correctBin].concat(sample([0, 1, 2, 3].filter((i) => i !== correctBin), 1)));
+      $('#drillBody').innerHTML =
+        '<div class="sort-stage">' +
+          '<p class="stage-status">这个图形属于哪一类？</p>' +
+          '<p class="stage-sub">看轮廓，把它放进正确的框</p>' +
+          '<div class="sort-figure">' + shapeSvg(path) + '</div>' +
+          '<div class="sort-bins" id="sortBins">' + opts.map((i) =>
+            '<button class="sort-bin" type="button" data-bin="' + i + '"><span class="sort-bin-name">' + esc(bins[i].name) + '</span></button>'
+          ).join('') + '</div>' +
+        '</div>';
+      const box = $('#sortBins');
+      box.querySelectorAll('.sort-bin').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (current.phase !== 'playing') return;
+          box.querySelectorAll('.sort-bin').forEach((b) => { b.disabled = true; });
+          if (Number(btn.dataset.bin) === correctBin) {
+            btn.classList.add('is-correct'); correct += 1;
+            $('.stage-status').textContent = '分类正确。';
+            ui.sound.correct(); ui.haptic(6);
+          } else {
+            btn.classList.add('is-wrong');
+            box.querySelectorAll('.sort-bin').forEach((b) => { if (Number(b.dataset.bin) === correctBin) b.classList.add('is-correct'); });
+            $('.stage-status').textContent = '它属于「' + bins[correctBin].name + '」。';
+            ui.sound.wrong(); ui.haptic([18, 36, 18]);
+          }
+          ctl.timeout(nextRound, 950);
+        });
+      });
+    }
+    nextRound();
+  }
+
+  // ---------------- idiom ----------------
+  function startIdiom() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('idiom', current.level);
+    const rounds = diff.rounds || 5;
+    const optionCount = diff.options || 4;
+    let round = 0, correct = 0;
+    function finish() { finishByCorrect('idiom', rounds, correct, {}, [
+      { label: '答对题数', value: correct + ' / ' + rounds },
+      { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+    ]); }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const pair = Yike.data.idiomPairs[randInt(0, Yike.data.idiomPairs.length - 1)];
+      const others = Yike.data.idiomPairs.filter((p) => p[1] !== pair[1]).map((p) => p[1]);
+      const options = shuffle([pair[1]].concat(sample(others, optionCount - 1)));
+      $('#drillBody').innerHTML =
+        '<div class="idiom-stage">' +
+          '<p class="stage-status">上一句是</p>' +
+          '<div class="idiom-prompt">' + esc(pair[0]) + '</div>' +
+          '<p class="stage-sub">选出能接住末字的下句</p>' +
+          '<div class="idiom-options" id="idiomOptions">' + options.map((w) =>
+            '<button class="idiom-opt" type="button" data-word="' + esc(w) + '">' + esc(w) + '</button>'
+          ).join('') + '</div>' +
+        '</div>';
+      const box = $('#idiomOptions');
+      bindChoice(box, pair[1], () => {
+        correct += 1;
+        $('.stage-status').textContent = '接上了。';
+        ui.sound.correct(); ui.haptic(6);
+        ctl.timeout(nextRound, 800);
+      }, () => {
+        $('.stage-status').textContent = '正确的下句是「' + pair[1] + '」。';
+        ui.sound.wrong(); ui.haptic([18, 36, 18]);
+        ctl.timeout(nextRound, 1100);
+      });
+    }
+    nextRound();
+  }
+
+  // ---------------- antonym ----------------
+  function startAntonym() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('antonym', current.level);
+    const rounds = diff.rounds || 5;
+    const optionCount = diff.options || 4;
+    let round = 0, correct = 0;
+    function finish() { finishByCorrect('antonym', rounds, correct, {}, [
+      { label: '答对题数', value: correct + ' / ' + rounds },
+      { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+    ]); }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const pair = Yike.data.antonymPairs[randInt(0, Yike.data.antonymPairs.length - 1)];
+      const others = Yike.data.antonymPairs.filter((p) => p[1] !== pair[1]).map((p) => p[1]);
+      const options = shuffle([pair[1]].concat(sample(others, optionCount - 1)));
+      $('#drillBody').innerHTML =
+        '<div class="antonym-stage">' +
+          '<p class="stage-status">它的反义词是？</p>' +
+          '<div class="antonym-prompt">' + esc(pair[0]) + '</div>' +
+          '<div class="antonym-options" id="antonymOptions">' + options.map((w) =>
+            '<button class="antonym-opt" type="button" data-word="' + esc(w) + '">' + esc(w) + '</button>'
+          ).join('') + '</div>' +
+        '</div>';
+      const box = $('#antonymOptions');
+      bindChoice(box, pair[1], () => {
+        correct += 1;
+        $('.stage-status').textContent = '回答正确。';
+        ui.sound.correct(); ui.haptic(6);
+        ctl.timeout(nextRound, 760);
+      }, () => {
+        $('.stage-status').textContent = '「' + pair[0] + '」的反义词是「' + pair[1] + '」。';
+        ui.sound.wrong(); ui.haptic([18, 36, 18]);
+        ctl.timeout(nextRound, 1100);
+      });
+    }
+    nextRound();
+  }
+
+  // ---------------- category ----------------
+  function startCategory() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('category', current.level);
+    const rounds = diff.rounds || 5;
+    const targets = diff.targets || 4;
+    const poolSize = diff.pool || 9;
+    let round = 0, correct = 0;
+    function finish() { finishByCorrect('category', rounds, correct, {}, [
+      { label: '答对题数', value: correct + ' / ' + rounds },
+      { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+    ]); }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const groupIdx = randInt(0, Yike.data.wordGroups.length - 1);
+      const group = Yike.data.wordGroups[groupIdx];
+      const targetWords = sample(group.words, targets);
+      const others = [];
+      Yike.data.wordGroups.forEach((g, i) => { if (i !== groupIdx) others.push(...sample(g.words, 4)); });
+      const pool = shuffle(targetWords.concat(sample(others, poolSize - targets)));
+      $('#drillBody').innerHTML =
+        '<div class="category-stage">' +
+          '<p class="stage-status">记住这一组「' + esc(group.name) + '」词</p>' +
+          '<p class="stage-sub">' + targets + ' 个词 · 稍后从混合词里点出来</p>' +
+          '<div class="category-show" id="categoryShow">' + targetWords.map((w) => '<span class="category-chip">' + esc(w) + '</span>').join('') + '</div>' +
+          '<div class="category-pool" id="categoryPool"></div>' +
+          '<div class="category-actions"><button class="btn btn-primary" type="button" id="categorySubmit" disabled>提交选择</button></div>' +
+        '</div>';
+      ctl.timeout(() => {
+        $('#categoryShow').innerHTML = '<span class="category-hint">现在从下面的词里找出刚才见过的 ' + targets + ' 个</span>';
+        const box = $('#categoryPool');
+        box.innerHTML = pool.map((w) => '<button class="word-chip" type="button" data-word="' + esc(w) + '">' + esc(w) + '</button>').join('');
+        const chosen = new Set();
+        box.querySelectorAll('.word-chip').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            if (current.phase !== 'playing') return;
+            const w = chip.dataset.word;
+            if (chosen.has(w)) { chosen.delete(w); chip.classList.remove('is-picked'); }
+            else { chosen.add(w); chip.classList.add('is-picked'); }
+            $('#categorySubmit').disabled = chosen.size === 0;
+          });
+        });
+        $('#categorySubmit').onclick = () => {
+          if (current.phase !== 'playing') return;
+          box.querySelectorAll('.word-chip').forEach((c) => { c.disabled = true; });
+          const hit = targetWords.every((w) => chosen.has(w)) && chosen.size === targetWords.length;
+          if (hit) {
+            correct += 1;
+            $('.stage-status').textContent = '全部找对。';
+            ui.sound.correct(); ui.haptic(8);
+          } else {
+            $('.stage-status').textContent = '目标词是：' + targetWords.join('、') + '。';
+            ui.sound.wrong(); ui.haptic([20, 40, 20]);
+          }
+          ctl.timeout(nextRound, hit ? 900 : 1500);
+        };
+      }, diff.showMs);
+    }
+    nextRound();
+  }
+
+  // ---------------- pairup ----------------
+  function startPairup() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('pairup', current.level);
+    const rounds = diff.rounds || 4;
+    const pairCount = diff.pairs || 4;
+    let round = 0, correct = 0, bestPairs = 0;
+    function finish() {
+      const score = Math.max(0, Math.min(100, Math.round((correct / rounds) * 70 + (bestPairs / 6) * 30)));
+      finishGame('pairup', {
+        score,
+        metric: { pairs: bestPairs, rounds, correct },
+        details: [
+          { label: '最多配对', value: bestPairs + ' 对' },
+          { label: '答对轮次', value: correct + ' / ' + rounds },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const source = sample(Yike.data.associations, pairCount);
+      const left = shuffle(source.map((p) => p[0]));
+      const right = shuffle(source.map((p) => p[1]));
+      const lookup = {};
+      source.forEach((p) => { lookup[p[0]] = p[1]; });
+      $('#drillBody').innerHTML =
+        '<div class="pairup-stage">' +
+          '<p class="stage-status">把有联系的词两两配对</p>' +
+          '<p class="stage-sub">先点左列，再点右列</p>' +
+          '<div class="pairup-columns">' +
+            '<div class="pairup-col" id="pairLeft">' + left.map((w) => '<button class="pair-chip" type="button" data-side="left" data-word="' + esc(w) + '">' + esc(w) + '</button>').join('') + '</div>' +
+            '<div class="pairup-col" id="pairRight">' + right.map((w) => '<button class="pair-chip" type="button" data-side="right" data-word="' + esc(w) + '">' + esc(w) + '</button>').join('') + '</div>' +
+          '</div>' +
+        '</div>';
+      let selected = null, matched = 0;
+      const leftBox = $('#pairLeft'), rightBox = $('#pairRight');
+      leftBox.querySelectorAll('.pair-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (current.phase !== 'playing') return;
+          leftBox.querySelectorAll('.pair-chip').forEach((b) => b.classList.remove('is-selected'));
+          btn.classList.add('is-selected');
+          selected = btn;
+        });
+      });
+      rightBox.querySelectorAll('.pair-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (current.phase !== 'playing' || !selected) return;
+          const word = selected.dataset.word;
+          if (lookup[word] === btn.dataset.word) {
+            selected.classList.add('is-matched'); selected.disabled = true;
+            btn.classList.add('is-matched'); btn.disabled = true;
+            selected.classList.remove('is-selected');
+            selected = null;
+            matched += 1;
+            ui.sound.correct(); ui.haptic(6);
+            if (matched >= pairCount) {
+              correct += 1; bestPairs = Math.max(bestPairs, pairCount);
+              $('.stage-status').textContent = '全部配对完成。';
+              ctl.timeout(nextRound, 900);
+            }
+          } else {
+            btn.classList.add('is-wrong');
+            ui.sound.wrong(); ui.haptic([16, 32, 16]);
+            ctl.timeout(() => btn.classList.remove('is-wrong'), 420);
+          }
+        });
+      });
+    }
+    nextRound();
+  }
+
+  // ---------------- dual ----------------
+  function startDual() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('dual', current.level);
+    const rounds = diff.rounds || 8;
+    let round = 0, hits = 0, misses = 0;
+    function finish() {
+      const score = Math.max(0, Math.min(100, Math.round((hits / Math.max(1, rounds)) * 100)));
+      finishGame('dual', {
+        score,
+        metric: { hits, rounds, misses },
+        details: [
+          { label: '命中', value: hits + ' / ' + rounds },
+          { label: '失误', value: misses + ' 次' },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const target = Math.random() < 0.5 ? 'a' : 'b';
+      const posA = { x: randInt(15, 80), y: randInt(15, 80) };
+      const posB = { x: randInt(15, 80), y: randInt(15, 80) };
+      $('#drillBody').innerHTML =
+        '<div class="dual-stage">' +
+          '<p class="stage-status">盯住' + (target === 'a' ? '蓝色' : '橙色') + '光点</p>' +
+          '<p class="stage-sub">停下时点中它</p>' +
+          '<div class="dual-field" id="dualField">' +
+            '<span class="dual-dot dual-dot--a" id="dualA" style="left:' + posA.x + '%;top:' + posA.y + '%"></span>' +
+            '<span class="dual-dot dual-dot--b" id="dualB" style="left:' + posB.x + '%;top:' + posB.y + '%"></span>' +
+          '</div>' +
+        '</div>';
+      const field = $('#dualField');
+      const a = $('#dualA'), b = $('#dualB');
+      let stopped = false;
+      const timer = ctl.interval(() => {
+        [a, b].forEach((el) => {
+          el.style.left = randInt(10, 86) + '%';
+          el.style.top = randInt(12, 82) + '%';
+        });
+      }, diff.moveMs);
+      ctl.timeout(() => {
+        clearInterval(timer);
+        stopped = true;
+        $('.stage-status').textContent = '停下，点中' + (target === 'a' ? '蓝色' : '橙色') + '光点';
+        [a, b].forEach((el) => el.classList.add('is-still'));
+        const onPick = (picked) => {
+          if (current.phase !== 'playing' || !picked) return;
+          field.querySelectorAll('.dual-dot').forEach((el) => { el.style.pointerEvents = 'none'; });
+          if (picked === target) { hits += 1; ui.sound.correct(); ui.haptic(6); }
+          else { misses += 1; ui.sound.wrong(); ui.haptic([18, 36, 18]); }
+          ctl.timeout(nextRound, 620);
+        };
+        a.onclick = () => onPick('a');
+        b.onclick = () => onPick('b');
+        ctl.timeout(() => { if (stopped) onPick(null); }, 1500);
+      }, diff.moveMs * 3);
+    }
+    nextRound();
+  }
+
+  // ---------------- disturb ----------------
+  function startDisturb() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('disturb', current.level);
+    const trials = diff.trials || 10;
+    const cells = diff.cells || 25;
+    const symbols = ['◆', '●', '▲', '■', '★', '✚', '❖', '⬢'];
+    let trial = 0, correct = 0;
+    function finish() {
+      finishGame('disturb', {
+        score: Math.max(0, Math.min(100, Math.round((correct / trials) * 100))),
+        metric: { trials, correct },
+        details: [
+          { label: '找到', value: correct + ' / ' + trials },
+          { label: '正确率', value: Math.round((correct / trials) * 100) + '%' },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+    function nextTrial() {
+      if (trial >= trials) return finish();
+      trial += 1;
+      setHeader('第 ' + trial + ' / ' + trials + ' 题', roundPct(trial, trials));
+      const target = symbols[randInt(0, symbols.length - 1)];
+      const decoys = symbols.filter((s) => s !== target);
+      const grid = [];
+      for (let i = 0; i < cells; i++) grid.push(decoys[randInt(0, decoys.length - 1)]);
+      const targetIdx = randInt(0, cells - 1);
+      grid[targetIdx] = target;
+      $('#drillBody').innerHTML =
+        '<div class="disturb-stage">' +
+          '<p class="stage-status">找到这个符号</p>' +
+          '<div class="disturb-target">' + esc(target) + '</div>' +
+          '<div class="disturb-grid" id="disturbGrid" style="--cols:' + Math.round(Math.sqrt(cells)) + '">' + grid.map((s, i) =>
+            '<button class="disturb-cell" type="button" data-i="' + i + '">' + esc(s) + '</button>'
+          ).join('') + '</div>' +
+        '</div>';
+      const box = $('#disturbGrid');
+      let done = false;
+      box.querySelectorAll('.disturb-cell').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (current.phase !== 'playing' || done) return;
+          done = true;
+          if (Number(btn.dataset.i) === targetIdx) {
+            btn.classList.add('is-correct'); correct += 1;
+            ui.sound.correct(); ui.haptic(6);
+          } else {
+            btn.classList.add('is-wrong');
+            box.querySelectorAll('.disturb-cell')[targetIdx].classList.add('is-correct');
+            ui.sound.wrong(); ui.haptic([16, 32, 16]);
+          }
+          ctl.timeout(nextTrial, 520);
+        });
+      });
+      ctl.timeout(() => {
+        if (done) return;
+        done = true;
+        box.querySelectorAll('.disturb-cell')[targetIdx].classList.add('is-correct');
+        $('.stage-status').textContent = '时间到，目标已经标出。';
+        ui.sound.wrong();
+        ctl.timeout(nextTrial, 720);
+      }, diff.targetMs);
+    }
+    nextTrial();
+  }
+
+  // ---------------- rhythm ----------------
+  function startRhythm() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('rhythm', current.level);
+    const rounds = diff.rounds || 5;
+    const PADS = 4;
+    let len = diff.len || 4, round = 0, correct = 0;
+    function finish() { finishByCorrect('rhythm', rounds, correct, {}, [
+      { label: '答对轮次', value: correct + ' / ' + rounds },
+      { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+    ]); }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const seq = Array.from({ length: len }, () => randInt(0, PADS - 1));
+      $('#drillBody').innerHTML =
+        '<div class="rhythm-stage">' +
+          '<p class="stage-status">看清鼓垫亮起的节奏</p>' +
+          '<p class="stage-sub">' + seq.length + ' 拍 · 稍后按同样顺序敲回</p>' +
+          '<div class="rhythm-pads" id="rhythmPads">' + Array.from({ length: PADS }, (_, i) =>
+            '<button class="rhythm-pad" type="button" data-i="' + i + '" disabled><span>' + (i + 1) + '</span></button>'
+          ).join('') + '</div>' +
+        '</div>';
+      const pads = Array.from($('#rhythmPads').querySelectorAll('.rhythm-pad'));
+      seq.forEach((p, i) => {
+        ctl.timeout(() => {
+          pads[p].classList.add('is-lit');
+          ui.sound.tap(p);
+          ctl.timeout(() => pads[p].classList.remove('is-lit'), Math.max(120, diff.perMs * 0.55));
+        }, 480 + i * diff.perMs);
+      });
+      ctl.timeout(() => {
+        pads.forEach((p) => { p.disabled = false; });
+        $('.stage-status').textContent = '轮到你了，按顺序敲回';
+        let cursor = 0;
+        pads.forEach((pad) => {
+          pad.addEventListener('click', () => {
+            if (current.phase !== 'playing') return;
+            const i = Number(pad.dataset.i);
+            if (i === seq[cursor]) {
+              cursor += 1;
+              pad.classList.add('is-hit');
+              ui.sound.tap(i); ui.haptic(5);
+              ctl.timeout(() => pad.classList.remove('is-hit'), 200);
+              if (cursor >= seq.length) {
+                correct += 1; len += 1;
+                pads.forEach((p) => { p.disabled = true; });
+                $('.stage-status').textContent = '节奏正确，下一轮多一拍。';
+                ui.sound.correct();
+                ctl.timeout(nextRound, 900);
+              }
+            } else {
+              pads.forEach((p) => { p.disabled = true; });
+              pad.classList.add('is-miss');
+              $('.stage-status').textContent = '节奏断了，正确顺序已标出。';
+              ui.sound.wrong(); ui.haptic([20, 40, 20]);
+              ctl.timeout(nextRound, 1200);
+            }
+          });
+        });
+      }, 480 + seq.length * diff.perMs + 260);
+    }
+    nextRound();
+  }
+
+  // ---------------- colorlight ----------------
+  function startColorlight() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('colorlight', current.level);
+    const trials = diff.trials || 12;
+    const COLORS = [
+      { id: 'red', name: '红', hex: '#e5483d' }, { id: 'blue', name: '蓝', hex: '#2f6fe4' },
+      { id: 'green', name: '绿', hex: '#1f9d63' }, { id: 'yellow', name: '黄', hex: '#d9a512' }
+    ];
+    const target = COLORS[0];
+    let trial = 0, correct = 0;
+    function finish() {
+      finishGame('colorlight', {
+        score: Math.max(0, Math.min(100, Math.round((correct / trials) * 100))),
+        metric: { trials, correct },
+        details: [
+          { label: '命中', value: correct + ' / ' + trials },
+          { label: '正确率', value: Math.round((correct / trials) * 100) + '%' },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+    function nextTrial() {
+      if (trial >= trials) return finish();
+      trial += 1;
+      setHeader('第 ' + trial + ' / ' + trials + ' 题', roundPct(trial, trials));
+      const color = COLORS[randInt(0, COLORS.length - 1)];
+      const isTarget = color.id === target.id;
+      $('#drillBody').innerHTML =
+        '<div class="colorlight-stage">' +
+          '<p class="stage-status">目标色：' + target.name + ' · 是它就点</p>' +
+          '<p class="stage-sub">其他颜色保持不动</p>' +
+          '<button class="colorlight-field" type="button" id="colorlightField" style="--cl:' + color.hex + '">' +
+            '<span class="colorlight-label">' + (isTarget ? '点我' : '别动') + '</span>' +
+          '</button>' +
+        '</div>';
+      const field = $('#colorlightField');
+      let done = false;
+      field.addEventListener('click', () => {
+        if (current.phase !== 'playing' || done) return;
+        done = true;
+        if (isTarget) { correct += 1; field.classList.add('is-correct'); ui.sound.correct(); ui.haptic(6); }
+        else { field.classList.add('is-wrong'); ui.sound.wrong(); ui.haptic([16, 32, 16]); }
+        ctl.timeout(nextTrial, 480);
+      });
+      ctl.timeout(() => {
+        if (done) return;
+        done = true;
+        if (isTarget) {
+          field.classList.add('is-wrong');
+          $('.stage-status').textContent = '是目标色，应该点它。';
+          ui.sound.wrong();
+        } else {
+          field.classList.add('is-correct');
+          correct += 1;
+          $('.stage-status').textContent = '克制住了。';
+          ui.sound.tap(0);
+        }
+        ctl.timeout(nextTrial, 620);
+      }, diff.limitMs);
+    }
+    nextTrial();
+  }
+
+  // ---------------- glance ----------------
+  function startGlance() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('glance', current.level);
+    const rounds = diff.rounds || 5;
+    const gridSize = diff.grid || 12;
+    let round = 0, correct = 0, bestCount = 0;
+    function finish() {
+      finishGame('glance', {
+        score: Math.max(0, Math.min(100, Math.round((correct / rounds) * 100))),
+        metric: { count: bestCount, rounds, correct },
+        details: [
+          { label: '答对轮次', value: correct + ' / ' + rounds },
+          { label: '最多数对', value: bestCount + ' 个' },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const count = randInt(3, Math.min(7, gridSize - 1));
+      const lit = sample(range(gridSize), count);
+      $('#drillBody').innerHTML =
+        '<div class="glance-stage">' +
+          '<p class="stage-status">看这一片网格</p>' +
+          '<p class="stage-sub">有几个格子是亮的？</p>' +
+          '<div class="glance-grid" id="glanceGrid" style="--cols:' + Math.round(Math.sqrt(gridSize)) + '">' + range(gridSize).map((i) =>
+            '<span class="glance-cell' + (lit.indexOf(i) >= 0 ? ' is-lit' : '') + '"></span>'
+          ).join('') + '</div>' +
+          '<div class="glance-options" id="glanceOptions"></div>' +
+        '</div>';
+      ctl.timeout(() => {
+        const grid = $('#glanceGrid');
+        grid.classList.add('is-hidden');
+        const box = $('#glanceOptions');
+        const opts = numberChoices(count, 3, 4, 2, gridSize - 1);
+        box.innerHTML = choicesBox(opts);
+        bindChoice(box, count, () => {
+          correct += 1; bestCount = Math.max(bestCount, count);
+          $('.stage-status').textContent = '数对了，一共 ' + count + ' 个。';
+          ui.sound.correct(); ui.haptic(6);
+          ctl.timeout(nextRound, 820);
+        }, () => {
+          $('.stage-status').textContent = '实际是 ' + count + ' 个。';
+          ui.sound.wrong(); ui.haptic([18, 36, 18]);
+          ctl.timeout(nextRound, 1100);
+        });
+      }, diff.showMs);
+    }
+    nextRound();
+  }
+
+  // ---------------- switch ----------------
+  function startSwitch() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('switch', current.level);
+    const trials = diff.trials || 12;
+    const SHAPES = [
+      { shape: 'circle', color: '#2f6fe4' }, { shape: 'square', color: '#e5483d' },
+      { shape: 'triangle', color: '#1f9d63' }, { shape: 'diamond', color: '#d9a512' }
+    ];
+    let trial = 0, correct = 0;
+    function finish() {
+      finishGame('switch', {
+        score: Math.max(0, Math.min(100, Math.round((correct / trials) * 100))),
+        metric: { trials, correct },
+        details: [
+          { label: '命中', value: correct + ' / ' + trials },
+          { label: '正确率', value: Math.round((correct / trials) * 100) + '%' },
+          { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+        ]
+      });
+    }
+    function shapeHtml(s) {
+      return '<span class="switch-shape switch-shape--' + s.shape + '" style="--cl:' + s.color + '"></span>';
+    }
+    function nextTrial() {
+      if (trial >= trials) return finish();
+      trial += 1;
+      setHeader('第 ' + trial + ' / ' + trials + ' 题', roundPct(trial, trials));
+      const byShape = trial % 2 === 1;
+      const rule = SHAPES[randInt(0, SHAPES.length - 1)];
+      const cells = [];
+      const size = 9;
+      const targetIdx = randInt(0, size - 1);
+      for (let i = 0; i < size; i++) {
+        if (i === targetIdx) { cells.push(rule); continue; }
+        let s = SHAPES[randInt(0, SHAPES.length - 1)];
+        let guard = 0;
+        while (guard++ < 40 && (byShape ? s.shape === rule.shape : s.color === rule.color)) s = SHAPES[randInt(0, SHAPES.length - 1)];
+        cells.push(s);
+      }
+      $('#drillBody').innerHTML =
+        '<div class="switch-stage">' +
+          '<p class="stage-status">本轮规则：点出' + (byShape ? '形状是' + ({ circle: '圆形', square: '方形', triangle: '三角', diamond: '菱形' }[rule.shape]) : '颜色是' + ({ '#2f6fe4': '蓝色', '#e5483d': '红色', '#1f9d63': '绿色', '#d9a512': '黄色' }[rule.color])) + '的那一个</p>' +
+          '<p class="stage-sub">规则会在形状与颜色之间切换</p>' +
+          '<div class="switch-grid" id="switchGrid">' + cells.map((s, i) =>
+            '<button class="switch-cell" type="button" data-i="' + i + '">' + shapeHtml(s) + '</button>'
+          ).join('') + '</div>' +
+        '</div>';
+      const box = $('#switchGrid');
+      let done = false;
+      box.querySelectorAll('.switch-cell').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (current.phase !== 'playing' || done) return;
+          done = true;
+          if (Number(btn.dataset.i) === targetIdx) {
+            btn.classList.add('is-correct'); correct += 1;
+            ui.sound.correct(); ui.haptic(6);
+          } else {
+            btn.classList.add('is-wrong');
+            box.querySelectorAll('.switch-cell')[targetIdx].classList.add('is-correct');
+            ui.sound.wrong(); ui.haptic([16, 32, 16]);
+          }
+          ctl.timeout(nextTrial, 520);
+        });
+      });
+      ctl.timeout(() => {
+        if (done) return;
+        done = true;
+        box.querySelectorAll('.switch-cell')[targetIdx].classList.add('is-correct');
+        $('.stage-status').textContent = '时间到，目标已经标出。';
+        ui.sound.wrong();
+        ctl.timeout(nextTrial, 720);
+      }, diff.limitMs);
+    }
+    nextTrial();
+  }
+
+  // ---------------- timeest ----------------
+  function startTimeest() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('timeest', current.level);
+    const rounds = diff.rounds || 5;
+    let round = 0, correct = 0;
+    function finish() { finishByCorrect('timeest', rounds, correct, {}, [
+      { label: '答对题数', value: correct + ' / ' + rounds },
+      { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+    ]); }
+    function bucketOf(ms) {
+      if (ms < 1200) return '1 秒以内';
+      if (ms < 2500) return '1–2 秒';
+      if (ms < 4000) return '2–4 秒';
+      return '4 秒以上';
+    }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const ms = randInt(diff.minMs, diff.maxMs);
+      $('#drillBody').innerHTML =
+        '<div class="timeest-stage">' +
+          '<p class="stage-status">光点出现后请留意它停留多久</p>' +
+          '<p class="stage-sub">不要数秒，凭感觉记</p>' +
+          '<div class="timeest-field" id="timeestField"><span class="timeest-dot"></span></div>' +
+          '<div class="timeest-options" id="timeestOptions"></div>' +
+        '</div>';
+      ctl.timeout(() => {
+        $('#timeestField').classList.add('is-off');
+        const answer = bucketOf(ms);
+        const all = ['1 秒以内', '1–2 秒', '2–4 秒', '4 秒以上'];
+        const box = $('#timeestOptions');
+        box.innerHTML = choicesBox(shuffle(all));
+        bindChoice(box, answer, () => {
+          correct += 1;
+          $('.stage-status').textContent = '估计得准，实际 ' + (ms / 1000).toFixed(1) + ' 秒。';
+          ui.sound.correct(); ui.haptic(6);
+          ctl.timeout(nextRound, 820);
+        }, () => {
+          $('.stage-status').textContent = '实际是 ' + (ms / 1000).toFixed(1) + ' 秒，落在「' + answer + '」。';
+          ui.sound.wrong(); ui.haptic([18, 36, 18]);
+          ctl.timeout(nextRound, 1150);
+        });
+      }, ms);
+    }
+    nextRound();
+  }
+
+  // ---------------- countest ----------------
+  function startCountest() {
+    const ctl = current.ctl;
+    const diff = Yike.data.diffOf('countest', current.level);
+    const rounds = diff.rounds || 5;
+    const base = diff.count || 9;
+    let round = 0, correct = 0;
+    function finish() { finishByCorrect('countest', rounds, correct, {}, [
+      { label: '答对题数', value: correct + ' / ' + rounds },
+      { label: '用时', value: fmtDuration((Date.now() - current.startedAt) / 1000) }
+    ]); }
+    function nextRound() {
+      if (round >= rounds) return finish();
+      round += 1;
+      setHeader('第 ' + round + ' / ' + rounds + ' 轮', roundPct(round, rounds));
+      const count = base + randInt(-2, 3);
+      const dots = [];
+      for (let i = 0; i < count; i++) dots.push({ x: randInt(6, 88), y: randInt(8, 84) });
+      $('#drillBody').innerHTML =
+        '<div class="countest-stage">' +
+          '<p class="stage-status">一簇圆点会快速闪现</p>' +
+          '<p class="stage-sub">来不及数，凭整体感觉估一估</p>' +
+          '<div class="countest-field" id="countestField">' + dots.map((d) =>
+            '<span class="countest-dot" style="left:' + d.x + '%;top:' + d.y + '%"></span>'
+          ).join('') + '</div>' +
+          '<div class="countest-options" id="countestOptions"></div>' +
+        '</div>';
+      ctl.timeout(() => {
+        $('#countestField').classList.add('is-off');
+        const box = $('#countestOptions');
+        const opts = numberChoices(count, 3, 4, Math.max(2, count - 5), count + 6);
+        box.innerHTML = choicesBox(opts);
+        bindChoice(box, count, () => {
+          correct += 1;
+          $('.stage-status').textContent = '估得准，实际 ' + count + ' 个。';
+          ui.sound.correct(); ui.haptic(6);
+          ctl.timeout(nextRound, 820);
+        }, () => {
+          $('.stage-status').textContent = '实际是 ' + count + ' 个。';
+          ui.sound.wrong(); ui.haptic([18, 36, 18]);
+          ctl.timeout(nextRound, 1100);
+        });
+      }, diff.showMs);
+    }
+    nextRound();
+  }
+
   // ---------------- shared finish / result ----------------
   function finishGame(type, payload) {
     if (!current || current.phase === 'result') return;
@@ -1893,7 +3145,8 @@
     let progress = '';
     if (daily) {
       let dots = '';
-      for (let i = 0; i < 4; i++) {
+      const total = Yike.data.catOrder.length;
+      for (let i = 0; i < total; i++) {
         const cls = i < opts.daily.index ? 'on' : (i === opts.daily.index ? 'on current' : '');
         dots += '<i class="' + cls + '"></i>';
       }
@@ -1966,9 +3219,9 @@
     $('#drillBody').innerHTML =
       '<div class="summary-screen">' +
         '<div class="summary-mark">' + icon('i-sparkle') + '</div>' +
-        '<span class="result-kicker">今日组合 · 四个方向</span>' +
+        '<span class="result-kicker">今日组合 · ' + Yike.data.catOrder.length + ' 个方向</span>' +
         '<h2>今天的记忆，走完一圈了。</h2>' +
-        '<p class="summary-sub">不需要一次就记住。你今天在工作记忆、视觉、语言与专注上，各留下了一点痕迹。</p>' +
+        '<p class="summary-sub">不需要一次就记住。你今天在' + Yike.data.catOrder.map((cid) => Yike.data.categories[cid].name).join('、') + '上，各留下了一点痕迹。</p>' +
         '<div class="summary-score-row"><strong>' + avg + '</strong><span>今日平均分</span></div>' +
         '<div class="summary-list">' +
           rows.map((t) => {
