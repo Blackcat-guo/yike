@@ -82,6 +82,30 @@
     if (type === 'chain') {
       return '<div class="' + cls + '" aria-hidden="true"><span class="ch-a">灯塔</span><i>' + icon('i-link') + '</i><span class="ch-b">远山</span><i>' + icon('i-link') + '</i><span class="ch-c">潮汐</span></div>';
     }
+    if (type === 'addup') return '<div class="' + cls + '" aria-hidden="true"><span class="g-num">3</span><span class="g-num">+5</span><span class="g-num">=8</span></div>';
+    if (type === 'sentence') return '<div class="' + cls + '" aria-hidden="true"><span class="g-line">句子</span><span class="g-line">会散开</span></div>';
+    if (type === 'position') {
+      let s = '<div class="' + cls + '" aria-hidden="true">';
+      for (let i = 0; i < 9; i++) s += '<i class="' + ([0, 2, 6].indexOf(i) >= 0 ? 'on' : '') + '"></i>';
+      return s + '</div>';
+    }
+    if (type === 'rotate') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-rotate', 'g-ico') + '</div>';
+    if (type === 'diff') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-diff', 'g-ico') + '</div>';
+    if (type === 'gseq') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-shape', 'g-ico') + '</div>';
+    if (type === 'occlude') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-occlude', 'g-ico') + '</div>';
+    if (type === 'sort') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-sort', 'g-ico') + '</div>';
+    if (type === 'idiom') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-idiom', 'g-ico') + '</div>';
+    if (type === 'antonym') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-antonym', 'g-ico') + '</div>';
+    if (type === 'category') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-bucket', 'g-ico') + '</div>';
+    if (type === 'pairup') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-pair', 'g-ico') + '</div>';
+    if (type === 'dual') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-dual', 'g-ico') + '</div>';
+    if (type === 'disturb') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-search', 'g-ico') + '</div>';
+    if (type === 'rhythm') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-rhythm', 'g-ico') + '</div>';
+    if (type === 'colorlight') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-light', 'g-ico') + '</div>';
+    if (type === 'glance') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-glance', 'g-ico') + '</div>';
+    if (type === 'switch') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-switch', 'g-ico') + '</div>';
+    if (type === 'timeest') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-clock2', 'g-ico') + '</div>';
+    if (type === 'countest') return '<div class="' + cls + '" aria-hidden="true">' + icon('i-count', 'g-ico') + '</div>';
     return '<div class="' + cls + '" aria-hidden="true"><span>' + icon('i-sym-moon') + '</span><span>' + icon('i-sym-leaf') + '</span></div>';
   }
 

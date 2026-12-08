@@ -1814,3 +1814,32 @@ html[data-theme="dark"] .glyph-chain svg { stroke: rgba(255, 255, 255, 0.4); }
   .color-btn { min-height: 50px; }
   .chain-btn { min-height: 42px; font-size: 12.5px; }
 }
+
+/* ---------- 2.0 · 20 个新练习 glyph ---------- */
+.glyph .g-ico {
+  position: absolute; left: 50%; top: 50%; width: 42px; height: 42px;
+  transform: translate(-50%, -50%);
+  fill: none; stroke: var(--accent); stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.glyph .g-num {
+  display: inline-grid; place-items: center; min-width: 24px; height: 28px; padding: 0 5px;
+  border-radius: 7px; background: rgba(255, 255, 255, 0.82); color: var(--accent);
+  font-family: var(--font-rounded); font-size: 13px; font-weight: 620;
+  box-shadow: 0 4px 10px -7px rgba(35, 36, 65, 0.38);
+}
+.glyph-addup { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.glyph .g-line {
+  display: inline-block; padding: 5px 9px; border-radius: 8px;
+  background: rgba(255, 255, 255, 0.82); color: var(--accent);
+  font-size: 11px; font-weight: 560; letter-spacing: 0.02em;
+  box-shadow: 0 4px 10px -7px rgba(35, 36, 65, 0.38);
+}
+.glyph-sentence { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.glyph-position { display: grid; grid-template-columns: repeat(3, 1fr); place-items: center; padding: 21px 55px; gap: 5px; }
+.glyph-position i { width: 9px; height: 9px; border-radius: 3px; background: rgba(28, 28, 30, 0.13); }
+.glyph-position i.on { background: var(--accent); box-shadow: 0 0 0 3px rgba(91, 92, 226, 0.12); }
+html[data-theme="dark"] .glyph .g-num,
+html[data-theme="dark"] .glyph .g-line { background: rgba(255, 255, 255, 0.09); }
+html[data-theme="dark"] .glyph-position i { background: rgba(255, 255, 255, 0.14); }
+
