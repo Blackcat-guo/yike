@@ -517,21 +517,24 @@
   }
 
   function ringProgress(progress) {
-    const done = Math.max(0, Math.min(4, progress || 0));
-    const radii = [96, 82, 68, 54];
-    const colors = ['#8f92ff', '#5ac8fa', '#6ee7b7', '#ffc46b'];
+    const total = (Yike.data && Yike.data.catOrder && Yike.data.catOrder.length) || 4;
+    const done = Math.max(0, Math.min(total, progress || 0));
+    const palette = ['#8f92ff', '#5ac8fa', '#6ee7b7', '#ffc46b', '#b79bff', '#ff9ec4'];
+    const outer = 96, innerMost = 54;
+    const step = total > 1 ? (outer - innerMost) / (total - 1) : 0;
+    const radii = Array.from({ length: total }, (_, i) => Math.round(outer - i * step));
     const c = 122;
     let inner = '';
     radii.forEach((r, i) => {
       const circ = 2 * Math.PI * r;
       const off = i < done ? 0 : circ;
       inner += '<circle class="ring-track" cx="' + c + '" cy="' + c + '" r="' + r + '"/>';
-      inner += '<circle class="ring-fill" cx="' + c + '" cy="' + c + '" r="' + r + '" stroke="' + colors[i] + '" stroke-dasharray="' + circ.toFixed(1) + ' ' + circ.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 ' + c + ' ' + c + ')"/>';
+      inner += '<circle class="ring-fill" cx="' + c + '" cy="' + c + '" r="' + r + '" stroke="' + palette[i % palette.length] + '" stroke-dasharray="' + circ.toFixed(1) + ' ' + circ.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 ' + c + ' ' + c + ')"/>';
     });
     return '<div class="memory-ring"><svg viewBox="0 0 244 244" aria-hidden="true">' +
       inner +
       '<g class="ring-orbit"><circle cx="122" cy="10" r="1.6" fill="rgba(255,255,255,.6)"/></g>' +
-      '</svg><div class="ring-center"><strong>' + done + '<small>/4</small></strong><span>' + (done >= 4 ? '今日已完成' : '今日训练') + '</span></div></div>';
+      '</svg><div class="ring-center"><strong>' + done + '<small>/' + total + '</small></strong><span>' + (done >= total ? '今日已完成' : '今日训练') + '</span></div></div>';
   }
 
   Yike.ui = {

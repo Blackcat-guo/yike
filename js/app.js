@@ -135,10 +135,10 @@
 
     let title = '留五分钟，<br>把注意力收回来。';
     if (empty) title = '把记忆，<br>放进 ' + Yike.data.order.length + ' 个小格子里。';
-    else if (progress.complete) title = '今天的四个练习，<br>已经走完了。';
+    else if (progress.complete) title = '今天的' + Yike.data.catOrder.length + ' 个练习，<br>已经走完了。';
     const heroSub = empty
-      ? '忆刻是一间安静的记忆训练室。' + Yike.data.order.length + ' 种短练习分成四类：工作记忆、视觉空间、语言联想与专注速度。每天从每类里抽一项，五分钟就够。'
-      : (progress.complete ? '不是每次都要更好。你今天已经来过，剩下的交给时间。' : '不需要准备。点开始，跟着节奏做完今天的四个练习，大约六分钟。');
+      ? '忆刻是一间安静的记忆训练室。' + Yike.data.order.length + ' 种短练习分成 ' + Yike.data.catOrder.length + ' 类：' + Yike.data.catOrder.map((cid) => Yike.data.categories[cid].name).join('、') + '。每天从每类里抽一项，五分钟就够。'
+      : (progress.complete ? '不是每次都要更好。你今天已经来过，剩下的交给时间。' : '不需要准备。点开始，跟着节奏做完今天的 ' + Yike.data.catOrder.length + ' 个练习，大约六分钟。');
     const primaryLabel = progress.complete ? '再走一遍' : (progress.count ? '继续今日训练' : '开始今日训练');
 
     const week = store.weekDays().map((d) => {
@@ -162,7 +162,7 @@
             '<button class="btn btn-light" type="button" data-daily>' + icon('i-play') + esc(primaryLabel) + '</button>' +
             '<button class="hero-ghost" type="button" data-go="train">自由练习' + icon('i-arrow-right') + '</button>' +
           '</div>' +
-          '<div class="hero-meta"><span>' + icon('i-clock') + '约 6 分钟</span><span>' + icon('i-target') + '今日 4 项</span><span>' + icon('i-grid') + '' + Yike.data.order.length + ' 种练习</span>' + (streak.count ? '<span>' + icon('i-flame') + '连续 ' + streak.count + ' 天</span>' : '') + '</div>' +
+          '<div class="hero-meta"><span>' + icon('i-clock') + '约 6 分钟</span><span>' + icon('i-target') + '今日 ' + Yike.data.catOrder.length + ' 项</span><span>' + icon('i-grid') + '' + Yike.data.order.length + ' 种练习</span>' + (streak.count ? '<span>' + icon('i-flame') + '连续 ' + streak.count + ' 天</span>' : '') + '</div>' +
           ui.ringProgress(progress.count) +
         '</section>' +
         '<div class="side-stack">' +
@@ -171,7 +171,7 @@
             '<div class="streak-number"><strong>' + streak.count + '</strong><span>天</span></div>' +
             '<div class="week-row">' + week + '</div>' +
             '<div class="streak-foot"><span>最佳连续 <b>' + streak.best + '</b> 天</span>' +
-              (progress.complete ? '<span class="done-tag">' + icon('i-check') + '今日已完成</span>' : '<span>今日 <b>' + progress.count + ' / 4</b></span>') +
+              (progress.complete ? '<span class="done-tag">' + icon('i-check') + '今日已完成</span>' : '<span>今日 <b>' + progress.count + ' / ' + Yike.data.catOrder.length + '</b></span>') +
             '</div>' +
           '</section>' +
           '<section class="tip-card">' +
@@ -182,7 +182,7 @@
         '</div>' +
       '</div>' +
       focusStrip(empty) +
-      '<div class="section-head"><h2>' + Yike.data.order.length + ' 种练习</h2><span class="section-note">已练 ' + trained + ' / ' + Yike.data.order.length + ' · 按四类能力分组</span><button class="section-link" type="button" data-go="train">进入训练页' + icon('i-arrow-right') + '</button></div>' +
+      '<div class="section-head"><h2>' + Yike.data.order.length + ' 种练习</h2><span class="section-note">已练 ' + trained + ' / ' + Yike.data.order.length + ' · 按 ' + Yike.data.catOrder.length + ' 类能力分组</span><button class="section-link" type="button" data-go="train">进入训练页' + icon('i-arrow-right') + '</button></div>' +
       blocks +
       '<footer class="site-foot"><span class="foot-brand"><span class="brandmark">' + brandMark() + '</span>忆刻 · 记忆训练室</span><span>数据保存在这台设备上，安静，且只属于你。</span></footer>' +
     '</div>';
@@ -250,7 +250,7 @@
         '<div class="train-grid">' + cards + '</div></section>';
     }).join('');
     return '<div class="view">' +
-      '<div class="page-head"><div><p class="page-date">' + esc(ui.dateLabel()) + '</p><h1>训练</h1><p class="page-sub">' + Yike.data.order.length + ' 种练习分成四类能力。可以按今日组合走一遍，也可以按类别筛选，只挑一项练。</p></div><span class="head-aside">' + progress.count + ' / ' + (progress.total || 4) + ' 已完成</span></div>' +
+      '<div class="page-head"><div><p class="page-date">' + esc(ui.dateLabel()) + '</p><h1>训练</h1><p class="page-sub">' + Yike.data.order.length + ' 种练习分成 ' + Yike.data.catOrder.length + ' 类能力。可以按今日组合走一遍，也可以按类别筛选，只挑一项练。</p></div><span class="head-aside">' + progress.count + ' / ' + (progress.total || 4) + ' 已完成</span></div>' +
       '<section class="daily-strip' + (progress.complete ? ' is-done' : '') + '">' +
         '<div class="ds-copy"><div class="ds-title">今日组合 <span class="tag">' + (progress.complete ? '已完成' : '约 6 分钟') + '</span></div><div class="ds-sub">' + esc(setNames) + '。每类各一项，走完会生成今天的平均分。</div><div class="ds-bars">' + bars + '</div></div>' +
         '<button class="btn btn-primary" type="button" data-daily>' + icon('i-play') + dailyLabel + '</button>' +
@@ -263,7 +263,7 @@
         '<div class="principle"><span class="p-icon">' + icon('i-refresh') + '</span><h3>短一点，常一点</h3><p>五分钟拆成两次，比一次练十分钟更容易留住。间隔会给记忆留下重新加固的机会。</p></div>' +
         '<div class="principle"><span class="p-icon">' + icon('i-shield') + '</span><h3>只和昨天的自己比</h3><p>成绩只保存在本机。这里没有排行榜，也不需要向任何人证明什么。</p></div>' +
       '</section>' +
-      '<footer class="site-foot"><span class="foot-brand"><span class="brandmark">' + brandMark() + '</span>忆刻 · 记忆训练室</span><span>' + Yike.data.order.length + ' 种短练习 · 每天四类各一项</span></footer>' +
+      '<footer class="site-foot"><span class="foot-brand"><span class="brandmark">' + brandMark() + '</span>忆刻 · 记忆训练室</span><span>' + Yike.data.order.length + ' 种短练习 · 每天 ' + Yike.data.catOrder.length + ' 类各一项</span></footer>' +
     '</div>';
   }
 
@@ -273,10 +273,10 @@
       key: cid,
       label: Yike.data.categories[cid].name.replace('记忆', '').replace('空间', '').replace('联想', '').replace('速度', '') || Yike.data.categories[cid].name
     }));
-    const labels = ['工作', '视觉', '语言', '专注'];
+    const labels = Yike.data.catOrder.map((cid) => Yike.data.categories[cid].name.slice(0, 2));
     const cx = 110, cy = 110, R = 72;
     const point = (i, r) => {
-      const a = -Math.PI / 2 + i * Math.PI / 2;
+      const a = -Math.PI / 2 + i * (Math.PI * 2 / Yike.data.catOrder.length);
       return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
     };
     let grids = '';
@@ -305,7 +305,7 @@
       const p = point(i, R + 22);
       labelHtml += '<text class="radar-label" x="' + p[0].toFixed(1) + '" y="' + (p[1] + 3).toFixed(1) + '" text-anchor="middle">' + labels[i] + '</text>';
     });
-    return '<svg viewBox="0 0 220 220" role="img" aria-label="四类能力雷达图">' +
+    return '<svg viewBox="0 0 220 220" role="img" aria-label="' + Yike.data.catOrder.length + ' 类能力雷达图">' +
       '<defs><radialGradient id="radarFill" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(91,92,226,.42)"/><stop offset="100%" stop-color="rgba(91,92,226,.10)"/></radialGradient></defs>' +
       grids + axes + shape + labelHtml +
       (hasData ? '' : '<text class="radar-empty" x="110" y="112" text-anchor="middle">还没有足够的数据</text>') +
@@ -494,13 +494,13 @@
       '<div class="page-head"><div><p class="page-date">' + esc(ui.dateLabel()) + '</p><h1>数据</h1><p class="page-sub">这些记录只属于你。它们不用于比较，只用来看看自己最近走到了哪里。</p></div><span class="head-aside">' + store.sessionCount() + ' 次练习</span></div>' +
       '<div class="stats-grid">' +
         '<section class="stat-card index-card span-5">' +
-          '<div class="panel-head"><h3>记忆指数</h3><span class="panel-cap">四类平均</span></div>' +
+          '<div class="panel-head"><h3>记忆指数</h3><span class="panel-cap">' + Yike.data.catOrder.length + ' 类平均</span></div>' +
           '<div class="index-value"><strong>' + index + '</strong><span class="of">/ 100</span></div>' +
           '<p class="index-caption">' + (empty ? '完成第一次训练后，这里会开始生长。' : '工作记忆 · 视觉空间 · 语言联想 · 专注速度 的平均值 · 当前 ' + tier.label) + '</p>' +
           (empty ? '<div class="index-empty">还没有任何记录。<br><button class="btn btn-light" type="button" data-daily>开始第一次练习</button></div>' : '<div class="coverage">' + cov + '</div>') +
         '</section>' +
         '<section class="stat-card signature-card span-7">' +
-          '<div class="panel-head"><h3>记忆指纹</h3><span class="panel-cap">四类能力</span></div>' +
+          '<div class="panel-head"><h3>记忆指纹</h3><span class="panel-cap">' + Yike.data.catOrder.length + ' 类能力</span></div>' +
           '<div class="sig-layout"><div class="sig-legend">' + legend + '</div><div class="sig-chart">' + radarSvg(cats) + '</div></div>' +
           '<span class="sig-foot">每一根轴是一类能力，取该类里练得最好的那一项。</span>' +
         '</section>' +
@@ -741,7 +741,7 @@
     }).join('');
     ui.openOverlay({
       title: '训练说明',
-      subtitle: Yike.data.order.length + ' 种短练习，分成四类能力。',
+      subtitle: Yike.data.order.length + ' 种短练习，分成 ' + Yike.data.catOrder.length + ' 类能力。',
       content: '<div class="info-list">' + groups + '</div>' +
         '<p class="info-quote">忆刻不追求一次记住很多。它更在意你是否愿意每天回来，做一次短暂、专注的提取。分数只保存在这台设备上，用来和昨天的自己比较。</p>' +
         '<div class="settings-foot"><span class="shield">' + icon('i-shield') + '记录只在本机</span><span>约 6 分钟 / 天</span></div>'
