@@ -6,7 +6,8 @@
     working: { id: 'working', name: '工作记忆', short: '在脑中暂存并操作信息', accent: '#5b5ce2', tint: '#eeeefe' },
     visual: { id: 'visual', name: '视觉空间', short: '记住画面与位置', accent: '#2f8bff', tint: '#eaf3ff' },
     verbal: { id: 'verbal', name: '语言联想', short: '词语的提取与连接', accent: '#e99a21', tint: '#fdf4e5' },
-    focus: { id: 'focus', name: '专注速度', short: '在干扰中锁定目标', accent: '#20b573', tint: '#e9f8f1' }
+    focus: { id: 'focus', name: '专注速度', short: '在干扰中锁定目标', accent: '#20b573', tint: '#e9f8f1' },
+    perception: { id: 'perception', name: '综合感知', short: '用直觉量一量与辨一辨', accent: '#7a5af8', tint: '#f3f0ff' }
   };
 
   const exercises = {
@@ -121,11 +122,151 @@
       description: '一段音调会按顺序依次响起。靠耳朵记住每个音的高低，等安静下来后，按同样的顺序把音调逐个找回来。',
       intro: ['音调依次响起，请听清顺序', '安静后，按相同顺序点击音阶', '每答对一轮，音链会多一个音'],
       accent: '#4b6bd6', tint: '#edf0fd', icon: 'i-zap', unit: '音', level: '进阶', seconds: 90
+    },
+    addup: {
+      id: 'addup', name: '递增心算', tag: '工作记忆', cat: 'working',
+      short: '数字逐个出现，心算累计的总和。',
+      description: '数字会一个接一个出现，每出现一个就在心里加上它。全部消失后，从选项里选出最后的累计总和。',
+      intro: ['数字逐个出现，每个只停留一会儿', '一边看一边在心里累加', '全部消失后选出总和，每轮会多一个数字'],
+      accent: '#5b5ce2', tint: '#eeeefe', icon: 'i-num', unit: '连加', level: '基础', seconds: 85
+    },
+    sentence: {
+      id: 'sentence', name: '句子复述', tag: '工作记忆', cat: 'working',
+      short: '一句话闪过，从词盘按原序取回。',
+      description: '一句话会展示几秒，然后散成词语。请按原来的顺序，把每个词依次点回来。',
+      intro: ['一句话完整展示几秒', '消失后词语会打散在词盘里', '按原句顺序依次点回，每轮句子会更长'],
+      accent: '#5b5ce2', tint: '#eeeefe', icon: 'i-sentence', unit: '词', level: '进阶', seconds: 105
+    },
+    position: {
+      id: 'position', name: '位置翻牌', tag: '工作记忆', cat: 'working',
+      short: '记住同时亮起的格子，再全部点回去。',
+      description: '网格里会同时亮起若干格子，只停留一瞬。熄灭后，把刚才亮过的位置全部点出来。',
+      intro: ['若干格子同时亮起，留意它们的位置', '熄灭后，把所有亮过的格子点出来', '每答对一轮，下次会多亮一格'],
+      accent: '#5b5ce2', tint: '#eeeefe', icon: 'i-grid2', unit: '格', level: '基础', seconds: 95
+    },
+    rotate: {
+      id: 'rotate', name: '旋转图形', tag: '视觉空间', cat: 'visual',
+      short: '同一个图形转了个角度，认出它的朝向。',
+      description: '一个图形会以某个角度出现，随后消失。请从四个朝向中选出刚才看到的角度。',
+      intro: ['图形以随机角度出现，停留几秒', '消失后从四个朝向中选择', '越转越快，看清轮廓的基准边'],
+      accent: '#2f8bff', tint: '#eaf3ff', icon: 'i-rotate', unit: '题', level: '基础', seconds: 90
+    },
+    diff: {
+      id: 'diff', name: '找不同', tag: '视觉空间', cat: 'visual',
+      short: '两幅网格并排，点出所有差异格。',
+      description: '左右两幅网格看起来一样，其实有几格悄悄变了。请把右边所有与左边不同的格子点出来。',
+      intro: ['左右两幅网格并排展示', '逐格对比，点出右边所有不同处', '找齐后自动进入下一轮，差异会变多'],
+      accent: '#2f8bff', tint: '#eaf3ff', icon: 'i-diff', unit: '处', level: '基础', seconds: 90
+    },
+    gseq: {
+      id: 'gseq', name: '图形序列', tag: '视觉空间', cat: 'visual',
+      short: '找规律，选出下一个该出现的图形。',
+      description: '图形会按某种规律依次出现。看清颜色、形状和方向的变化，从选项里选出下一个。',
+      intro: ['图形按规律逐个出现', '观察规律，从四个选项中选出下一个', '每轮规律会稍微复杂一点'],
+      accent: '#2f8bff', tint: '#eaf3ff', icon: 'i-shape', unit: '题', level: '进阶', seconds: 90
+    },
+    occlude: {
+      id: 'occlude', name: '遮挡记忆', tag: '视觉空间', cat: 'visual',
+      short: '图形一闪即被遮住，凭记忆认出它。',
+      description: '一个图形会短暂出现，然后被遮板挡住。请从四个选项中选出刚才看到的完整图形。',
+      intro: ['图形闪现几秒后立刻被遮住', '凭记忆从四个选项中找出它', '形状会越来越接近，留意细节'],
+      accent: '#2f8bff', tint: '#eaf3ff', icon: 'i-occlude', unit: '题', level: '进阶', seconds: 90
+    },
+    sort: {
+      id: 'sort', name: '图形分类', tag: '视觉空间', cat: 'visual',
+      short: '图形出现，把它归进正确的类别。',
+      description: '图形会一个个出现，请根据它的轮廓特征，把它送进正确的类别框。',
+      intro: ['每次出现一个图形', '看清轮廓，点击对应的类别框', '分错会短暂停顿，连续分对越多越好'],
+      accent: '#2f8bff', tint: '#eaf3ff', icon: 'i-sort', unit: '题', level: '基础', seconds: 85
+    },
+    idiom: {
+      id: 'idiom', name: '成语接龙', tag: '语言联想', cat: 'verbal',
+      short: '给出一句成语，接上它的下一句。',
+      description: '成语接龙讲究首尾相接。看到上句后，从四个选项里选出能以它末字开头的那一句。',
+      intro: ['先看一句成语', '从选项中找出能接住末字的下句', '越接越顺，注意同音干扰项'],
+      accent: '#e99a21', tint: '#fdf4e5', icon: 'i-idiom', unit: '题', level: '基础', seconds: 80
+    },
+    antonym: {
+      id: 'antonym', name: '反义词', tag: '语言联想', cat: 'verbal',
+      short: '看到词，快速选出意思相反的那个。',
+      description: '屏幕上会出现一个词，请在四个选项中找出与它意思相反的词。',
+      intro: ['每个词停留几秒', '从四个选项中选出反义词', '相似含义的干扰项会混在其中'],
+      accent: '#e99a21', tint: '#fdf4e5', icon: 'i-antonym', unit: '题', level: '基础', seconds: 75
+    },
+    category: {
+      id: 'category', name: '类别速记', tag: '语言联想', cat: 'verbal',
+      short: '记住一组同类词，再从混合词里点出它们。',
+      description: '一组同类的词会出现几秒，随后混入其他类别的词。请把刚才见过的那些词全部点出来。',
+      intro: ['先看一组同类词，记住它们', '词会消失，再混入别的词', '把所有见过的词点出后提交，选错会扣分'],
+      accent: '#e99a21', tint: '#fdf4e5', icon: 'i-bucket', unit: '题', level: '进阶', seconds: 95
+    },
+    pairup: {
+      id: 'pairup', name: '词语速配', tag: '语言联想', cat: 'verbal',
+      short: '两列词语，点出语义相连的配对。',
+      description: '左右两列词被打乱，请把有语义联系的词两两配对。配对越准，留下的词越少。',
+      intro: ['左右两列各有一组词', '先点左列一个，再点右列它的搭档', '把全部词配对完成，步数越少越好'],
+      accent: '#e99a21', tint: '#fdf4e5', icon: 'i-pair', unit: '对', level: '基础', seconds: 90
+    },
+    dual: {
+      id: 'dual', name: '双目标追踪', tag: '专注速度', cat: 'focus',
+      short: '两个目标移动，按提示点中正确的一个。',
+      description: '两个光点会在场内移动，其中一个带着标记。按提示盯住它，在它停下时点中。',
+      intro: ['两个光点同时移动', '根据颜色提示锁定其中一个', '点中得分，点错或错过都会失分'],
+      accent: '#20b573', tint: '#e9f8f1', icon: 'i-dual', unit: '中', level: '进阶', seconds: 80
+    },
+    disturb: {
+      id: 'disturb', name: '干扰搜索', tag: '专注速度', cat: 'focus',
+      short: '在众多干扰中找出并点中目标。',
+      description: '场内布满相似的干扰符号，请尽快找到顶部提示的目标符号并点中。',
+      intro: ['顶部显示本轮要找的目标', '在密集的干扰符号中扫视', '每轮限时，找得越快越准越好'],
+      accent: '#20b573', tint: '#e9f8f1', icon: 'i-search', unit: '题', level: '基础', seconds: 75
+    },
+    rhythm: {
+      id: 'rhythm', name: '节奏模仿', tag: '专注速度', cat: 'focus',
+      short: '看鼓垫亮起的节奏，再原样敲回来。',
+      description: '一排鼓垫会按顺序亮起，形成一小段节奏。请记住顺序和间隔，再按同样的顺序敲回去。',
+      intro: ['鼓垫按节奏依次亮起', '看清顺序与快慢', '按相同顺序敲回，每轮会多一拍'],
+      accent: '#20b573', tint: '#e9f8f1', icon: 'i-rhythm', unit: '题', level: '进阶', seconds: 85
+    },
+    colorlight: {
+      id: 'colorlight', name: '色光反应', tag: '专注速度', cat: 'focus',
+      short: '看到目标色就点，其他颜色别动。',
+      description: '屏幕会随机亮起不同颜色的光。看到目标色时尽快点一下，其他颜色要保持不动。',
+      intro: ['每轮亮起一种颜色', '是目标色就点，不是就等它熄灭', '反应太慢或误点都会算错'],
+      accent: '#20b573', tint: '#e9f8f1', icon: 'i-light', unit: '题', level: '基础', seconds: 75
+    },
+    glance: {
+      id: 'glance', name: '扫视计数', tag: '专注速度', cat: 'focus',
+      short: '网格一闪而过，判断亮格的数量。',
+      description: '一片网格会闪现一瞬，其中有些格子是亮的。等它消失后，从选项里选出亮格的数量。',
+      intro: ['网格短暂闪现', '用余光扫过，记住亮格的数量', '从四个数字选项中选择'],
+      accent: '#20b573', tint: '#e9f8f1', icon: 'i-glance', unit: '个', level: '进阶', seconds: 80
+    },
+    switch: {
+      id: 'switch', name: '目标切换', tag: '专注速度', cat: 'focus',
+      short: '规则来回切换，只点当前有效的那一类。',
+      description: '每轮规则会在「点形状」和「点颜色」之间切换。看清当前指令，在众多图形里点中符合条件的那一个。',
+      intro: ['顶部会提示本轮规则', '规则在形状与颜色之间交替', '只点符合当前规则的目标，点错会停顿'],
+      accent: '#20b573', tint: '#e9f8f1', icon: 'i-switch', unit: '题', level: '进阶', seconds: 85
+    },
+    timeest: {
+      id: 'timeest', name: '时间估计', tag: '综合感知', cat: 'perception',
+      short: '不看钟，估计一段展示持续了多久。',
+      description: '屏幕上会有一个光点持续一段时间。它消失后，请从区间选项里选出它大概停留了多久。',
+      intro: ['光点出现并停留一段时间', '不要数秒，凭感觉记住长短', '从四个时间区间中选择最接近的'],
+      accent: '#7a5af8', tint: '#f3f0ff', icon: 'i-clock2', unit: '题', level: '基础', seconds: 70
+    },
+    countest: {
+      id: 'countest', name: '数量估计', tag: '综合感知', cat: 'perception',
+      short: '一簇物品一闪而过，估一估有多少个。',
+      description: '一组小圆点会快速闪现。它们消失后，请凭直觉从区间选项里选出数量最接近的一项。',
+      intro: ['圆点短暂闪现，来不及逐个清点', '凭整体感觉估计数量', '从四个数量区间中选择'],
+      accent: '#7a5af8', tint: '#f3f0ff', icon: 'i-count', unit: '个', level: '基础', seconds: 75
     }
   };
 
-  const order = ['digit', 'reverse', 'nback', 'direction', 'tone', 'pattern', 'spatial', 'color', 'pairs', 'words', 'associates', 'chain', 'schulte', 'stroop', 'react', 'track'];
-  const catOrder = ['working', 'visual', 'verbal', 'focus'];
+  const order = ['digit', 'reverse', 'nback', 'addup', 'sentence', 'position', 'direction', 'tone', 'pattern', 'spatial', 'color', 'pairs', 'rotate', 'diff', 'gseq', 'occlude', 'sort', 'words', 'associates', 'chain', 'idiom', 'antonym', 'category', 'pairup', 'schulte', 'stroop', 'react', 'track', 'dual', 'disturb', 'rhythm', 'colorlight', 'glance', 'switch', 'timeest', 'countest'];
+  const catOrder = ['working', 'visual', 'verbal', 'focus', 'perception'];
 
   function dayIndex(d) {
     const x = d || new Date();
@@ -200,6 +341,70 @@
     ['闹钟', '惊醒'], ['窗帘', '晨光'], ['门槛', '犹豫'], ['石阶', '苔痕'], ['长椅', '等待']
   ];
 
+  // 成语接龙：上句 → 下句（下句首字接上句末字）
+  const idiomPairs = [
+    ['一心一意', '意气风发'], ['意气风发', '发扬光大'], ['发扬光大', '大显身手'],
+    ['大显身手', '手到擒来'], ['手到擒来', '来日方长'], ['来日方长', '长驱直入'],
+    ['长驱直入', '入木三分'], ['入木三分', '分秒必争'], ['分秒必争', '争先恐后'],
+    ['争先恐后', '后来居上'], ['后来居上', '上善若水'], ['上善若水', '水到渠成'],
+    ['水到渠成', '成竹在胸'], ['成竹在胸', '胸有成竹'], ['胸有成竹', '竹报平安'],
+    ['竹报平安', '安然无恙'], ['一鸣惊人', '人山人海'], ['人山人海', '海阔天空'],
+    ['海阔天空', '空前绝后'], ['空前绝后', '后来居上'], ['说一不二', '二话不说'],
+    ['二话不说', '说三道四'], ['说三道四', '四海为家'], ['四海为家', '家喻户晓']
+  ];
+
+  // 反义词对：词 → 反义词
+  const antonymPairs = [
+    ['高', '低'], ['冷', '热'], ['快', '慢'], ['新', '旧'], ['明', '暗'], ['强', '弱'],
+    ['宽', '窄'], ['深', '浅'], ['远', '近'], ['多', '少'], ['早', '晚'], ['进', '退'],
+    ['开', '关'], ['聚', '散'], ['安', '危'], ['静', '动'], ['轻', '重'], ['干', '湿'],
+    ['甜', '苦'], ['真', '假'], ['难', '易'], ['富', '贫'], ['勇', '怯'], ['生', '死']
+  ];
+
+  // 图形集合：每组 8 个 SVG path 字符串（100 × 100 视口），供旋转/找不同/图形序列/遮挡/分类共用
+  const shapeSets = [
+    [
+      'M50 12 L88 84 L12 84 Z',
+      'M18 18 H82 V82 H18 Z',
+      'M50 8 L92 50 L50 92 L8 50 Z',
+      'M50 10 L88 38 L74 84 L26 84 L12 38 Z',
+      'M50 8 L86 29 L86 71 L50 92 L14 71 L14 29 Z',
+      'M50 12 A38 38 0 1 1 49.9 12 Z',
+      'M50 8 L61 38 L92 38 L67 58 L76 90 L50 71 L24 90 L33 58 L8 38 L39 38 Z',
+      'M40 10 H60 V40 H90 V60 H60 V90 H40 V60 H10 V40 H40 Z'
+    ],
+    [
+      'M50 8 L82 40 H64 V90 H36 V40 H18 Z',
+      'M92 50 L60 18 V36 H10 V64 H60 V82 Z',
+      'M50 92 L18 60 H36 V10 H64 V60 H82 Z',
+      'M8 50 L40 82 V64 H90 V36 H40 V18 Z',
+      'M8 50 L32 26 V42 H68 V26 L92 50 L68 74 V58 H32 V74 Z',
+      'M20 10 L60 50 L20 90 L36 90 L76 50 L36 10 Z',
+      'M10 78 V22 H40 V40 H28 V60 H90 V78 Z',
+      'M50 8 L90 50 L70 50 V90 L30 90 V50 L10 50 Z'
+    ],
+    [
+      'M50 10 A40 40 0 1 0 50.1 10 Z M50 30 A20 20 0 1 1 49.9 30 Z',
+      'M62 10 A40 40 0 1 0 62 90 A34 34 0 1 1 62 10 Z',
+      'M88 12 C40 12 12 40 12 88 C60 88 88 60 88 12 Z',
+      'M50 8 C50 8 82 44 82 62 A32 32 0 0 1 18 62 C18 44 50 8 50 8 Z',
+      'M44 10 H56 V38 H84 V50 H56 V78 H44 V50 H16 V38 H44 Z',
+      'M8 60 C20 40 32 40 44 60 C56 80 68 80 80 60 L80 80 L8 80 Z',
+      'M60 6 L22 58 H44 L38 94 L78 40 H54 Z',
+      'M10 50 A40 40 0 0 1 90 50 Z'
+    ],
+    [
+      'M50 8 L90 42 H78 V90 H22 V42 H10 Z',
+      'M18 8 V92 M18 12 H82 L70 30 L82 48 H18',
+      'M14 50 A18 18 0 1 1 50 50 A18 18 0 1 1 14 50 Z M50 50 H92 M72 50 V66 M84 50 V62',
+      'M16 24 H72 V54 A28 28 0 0 1 16 54 Z M72 30 H88 V42 A12 12 0 0 1 76 54',
+      'M10 68 H90 L74 88 H26 Z M50 8 V60 M50 12 L82 34 H50 Z',
+      'M50 8 L76 44 H62 L82 74 H18 L38 44 H24 Z M46 74 H54 V92 H46 Z',
+      'M6 86 L34 30 L52 62 L66 40 L94 86 Z',
+      'M50 6 L86 44 L50 94 L14 44 Z M50 6 V94 M14 44 H86'
+    ]
+  ];
+
   const symbols = [
     { id: 'moon', name: '月亮', icon: 'i-sym-moon', color: '#5b5ce2', tint: '#eeeeff' },
     { id: 'leaf', name: '叶子', icon: 'i-sym-leaf', color: '#2f9e6b', tint: '#e9f8f0' },
@@ -244,7 +449,10 @@
     { id: 'newFour', name: '新技上手', desc: '4 个新练习都留下记录', icon: 'i-sparkle' },
     { id: 'hardStroop', name: '高压专注', desc: '挑战难度色彩迷阵正确率 90%', icon: 'i-palette' },
     { id: 'hardReact', name: '极限速度', desc: '挑战难度反应闪击 400 ms 内', icon: 'i-zap' },
-    { id: 'streak14', name: '半月之约', desc: '连续训练 14 天', icon: 'i-calendar' }
+    { id: 'streak14', name: '半月之约', desc: '连续训练 14 天', icon: 'i-calendar' },
+    { id: 'percFirst', name: '感知入门', desc: '完成第一次综合感知训练', icon: 'i-sparkle' },
+    { id: 'perc3', name: '感知三练', desc: '综合感知类别累计完成 3 次训练', icon: 'i-layers' },
+    { id: 'new20', name: '新鲜二十', desc: '20 个新练习都留下记录', icon: 'i-trend' }
   ];
 
   const resultLines = [
@@ -278,7 +486,27 @@
     schulte:  { easy: { size: 16 }, standard: { size: 25 }, hard: { size: 36 } },
     stroop:   { easy: { total: 14, limitMs: 3000, conflict: 0.6 }, standard: { total: 18, limitMs: 2600, conflict: 0.74 }, hard: { total: 24, limitMs: 2000, conflict: 0.85 } },
     react:    { easy: { stages: [[1300, 0.20, 7], [1100, 0.30, 7], [900, 0.40, 6]] }, standard: { stages: [[1100, 0.25, 7], [900, 0.35, 7], [700, 0.45, 6]] }, hard: { stages: [[950, 0.30, 8], [780, 0.42, 7], [600, 0.55, 6]] } },
-    track:    { easy: { duration: 25, stepMs: 1400, cap: 20 }, standard: { duration: 30, stepMs: 1150, cap: 26 }, hard: { duration: 30, stepMs: 850, cap: 32 } }
+    track:    { easy: { duration: 25, stepMs: 1400, cap: 20 }, standard: { duration: 30, stepMs: 1150, cap: 26 }, hard: { duration: 30, stepMs: 850, cap: 32 } },
+    addup:    { easy: { start: 3, perMs: 900, rounds: 4 }, standard: { start: 4, perMs: 760, rounds: 5 }, hard: { start: 5, perMs: 620, rounds: 6 } },
+    sentence: { easy: { start: 3, perMs: 950, rounds: 4 }, standard: { start: 4, perMs: 820, rounds: 5 }, hard: { start: 5, perMs: 700, rounds: 6 } },
+    position: { easy: { start: 3, baseMs: 1250, perCell: 140, rounds: 4 }, standard: { start: 4, baseMs: 1080, perCell: 120, rounds: 5 }, hard: { start: 5, baseMs: 900, perCell: 100, rounds: 6 } },
+    rotate:   { easy: { rounds: 4, showMs: 1400 }, standard: { rounds: 5, showMs: 1200 }, hard: { rounds: 6, showMs: 1000 } },
+    diff:     { easy: { grid: 4, diffs: 2, rounds: 3 }, standard: { grid: 5, diffs: 3, rounds: 4 }, hard: { grid: 6, diffs: 4, rounds: 4 } },
+    gseq:     { easy: { rounds: 4, len: 3 }, standard: { rounds: 5, len: 4 }, hard: { rounds: 6, len: 5 } },
+    occlude:  { easy: { rounds: 4, showMs: 1200 }, standard: { rounds: 5, showMs: 1000 }, hard: { rounds: 6, showMs: 800 } },
+    sort:     { easy: { rounds: 4, items: 6 }, standard: { rounds: 5, items: 8 }, hard: { rounds: 6, items: 10 } },
+    idiom:    { easy: { rounds: 4, options: 3 }, standard: { rounds: 5, options: 4 }, hard: { rounds: 6, options: 4 } },
+    antonym:  { easy: { rounds: 4, options: 3 }, standard: { rounds: 5, options: 4 }, hard: { rounds: 6, options: 4 } },
+    category: { easy: { rounds: 4, showMs: 2600, targets: 3, pool: 7 }, standard: { rounds: 5, showMs: 2200, targets: 4, pool: 9 }, hard: { rounds: 6, showMs: 1900, targets: 5, pool: 11 } },
+    pairup:   { easy: { pairs: 3, rounds: 3 }, standard: { pairs: 4, rounds: 4 }, hard: { pairs: 5, rounds: 4 } },
+    dual:     { easy: { rounds: 6, moveMs: 1300 }, standard: { rounds: 8, moveMs: 1000 }, hard: { rounds: 10, moveMs: 800 } },
+    disturb:  { easy: { trials: 8, cells: 16, targetMs: 5200 }, standard: { trials: 10, cells: 25, targetMs: 4200 }, hard: { trials: 12, cells: 36, targetMs: 3200 } },
+    rhythm:   { easy: { rounds: 4, len: 3, perMs: 620 }, standard: { rounds: 5, len: 4, perMs: 520 }, hard: { rounds: 6, len: 5, perMs: 430 } },
+    colorlight:{ easy: { trials: 8, limitMs: 1900 }, standard: { trials: 12, limitMs: 1550 }, hard: { trials: 16, limitMs: 1250 } },
+    glance:   { easy: { rounds: 4, grid: 9, showMs: 820 }, standard: { rounds: 5, grid: 12, showMs: 680 }, hard: { rounds: 6, grid: 16, showMs: 540 } },
+    switch:   { easy: { trials: 8, limitMs: 2400 }, standard: { trials: 12, limitMs: 2000 }, hard: { trials: 16, limitMs: 1650 } },
+    timeest:  { easy: { rounds: 4, minMs: 800, maxMs: 4000 }, standard: { rounds: 5, minMs: 600, maxMs: 5000 }, hard: { rounds: 6, minMs: 500, maxMs: 6000 } },
+    countest: { easy: { rounds: 4, count: 6, showMs: 900 }, standard: { rounds: 5, count: 9, showMs: 760 }, hard: { rounds: 6, count: 12, showMs: 620 } }
   };
 
   function levelOf(id, level) {
@@ -297,6 +525,9 @@
     tips,
     wordGroups,
     associations,
+    idiomPairs,
+    antonymPairs,
+    shapeSets,
     symbols,
     achievementDefs,
     resultLines,
