@@ -2225,6 +2225,208 @@ html[data-theme="dark"] .game-intro .intro-glyph { box-shadow: inset 0 0 0 1px r
 }
 
 
+/* ---------- 2.1 · 游戏显示效果增强 ---------- */
+#drillBody > .game-intro,
+#drillBody > [class$="-stage"],
+#drillBody > .result-screen,
+#drillBody > .summary-screen {
+  animation: stage-enter 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes stage-enter {
+  from { opacity: 0; transform: translateY(10px) scale(0.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#drillBody > [class$="-stage"] {
+  justify-content: center;
+  min-height: min(54vh, 420px);
+  padding: 6px 4px 18px;
+}
+
+.stage-status {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.stage-sub {
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+}
+
+.drill-track span { box-shadow: 0 0 8px -2px var(--indigo); }
+.drill-round { font-variant-numeric: tabular-nums; }
+
+.choice-btn, .word-chip, .pair-chip, .rhythm-pad, .switch-cell, .disturb-cell {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.choice-btn:active, .word-chip:active, .pair-chip:active,
+.rhythm-pad:active, .switch-cell:active, .disturb-cell:active { transform: scale(0.965); }
+
+.module .glyph .g-ico,
+.module .glyph .g-num,
+.module .glyph .g-line { transition: transform 0.25s var(--ease); }
+.module:hover .glyph .g-ico { transform: translate(-50%, -50%) scale(1.06); }
+.module:hover .glyph .g-num, .module:hover .glyph .g-line { transform: translateY(-1px); }
+@media (hover: none) {
+  .module:hover .glyph .g-ico { transform: translate(-50%, -50%); }
+  .module:hover .glyph .g-num, .module:hover .glyph .g-line { transform: none; }
+}
+
+.result-screen .result-badge { transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease); }
+.result-screen[data-tier="great"] .result-badge {
+  background: linear-gradient(150deg, #fff3c9, #ffe29a);
+  color: #9a6b00;
+  box-shadow: 0 0 0 1px rgba(217, 160, 43, 0.22), 0 14px 30px -18px rgba(217, 160, 43, 0.65);
+}
+.result-screen[data-tier="great"] .result-score strong { color: #b27a08; }
+.result-screen[data-tier="good"] .result-badge { background: var(--tint, #f2f2f7); color: var(--accent, var(--ink)); }
+.result-screen[data-tier="low"] .result-badge { filter: saturate(0.72); }
+.result-screen[data-tier="great"] .result-new { animation: result-pulse 1.8s var(--ease) infinite; }
+@keyframes result-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 160, 43, 0.18); }
+  50% { box-shadow: 0 0 0 5px rgba(217, 160, 43, 0.08); }
+}
+
+.result-metrics .result-metric { transition: background 0.2s var(--ease); }
+.result-metrics .result-metric:hover { background: var(--tint, #f7f7f9); }
+
+@media (max-width: 900px) {
+  #drillBody > [class$="-stage"] { min-height: min(48vh, 360px); padding-bottom: 12px; }
+  .stage-status { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #drillBody > .game-intro,
+  #drillBody > [class$="-stage"],
+  #drillBody > .result-screen,
+  #drillBody > .summary-screen { animation: none; }
+  .result-screen[data-tier="great"] .result-new { animation: none; }
+}
+html[data-theme="dark"] .result-screen[data-tier="great"] .result-badge {
+  background: linear-gradient(150deg, rgba(255, 214, 102, 0.24), rgba(255, 190, 60, 0.14));
+  color: #ffd86b;
+  box-shadow: 0 0 0 1px rgba(255, 216, 107, 0.2), 0 14px 30px -18px rgba(0, 0, 0, 0.7);
+}
+html[data-theme="dark"] .result-screen[data-tier="great"] .result-score strong { color: #ffd86b; }
+html[data-theme="dark"] .result-metrics .result-metric:hover { background: rgba(255, 255, 255, 0.07); }
+
+
+/* ---------- 2.2 · 整区反馈（命中 / 失误） ---------- */
+#drillBody { position: relative; transition: background-color 0.3s var(--ease); }
+#drillBody::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  opacity: 0; transition: opacity 0.32s var(--ease);
+}
+#drillBody.is-flash-good::after {
+  background: radial-gradient(120% 80% at 50% 42%, rgba(52, 209, 138, 0.16), rgba(52, 209, 138, 0) 70%);
+  animation: flash-good 0.52s var(--ease);
+}
+#drillBody.is-flash-bad::after {
+  background: radial-gradient(120% 80% at 50% 42%, rgba(255, 125, 100, 0.18), rgba(255, 125, 100, 0) 70%);
+  animation: flash-bad 0.52s var(--ease);
+}
+@keyframes flash-good {
+  0% { opacity: 0; } 22% { opacity: 1; } 100% { opacity: 0; }
+}
+@keyframes flash-bad {
+  0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; }
+}
+#drillBody.is-flash-bad > [class$="-stage"] { animation: stage-shake 0.36s var(--ease); }
+@keyframes stage-shake {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-3px); }
+  58% { transform: translateX(3px); }
+}
+#drillBody.is-flash-good > [class$="-stage"] { animation: stage-lift 0.4s var(--ease); }
+@keyframes stage-lift {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.008); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #drillBody.is-flash-good::after,
+  #drillBody.is-flash-bad::after,
+  #drillBody.is-flash-bad > [class$="-stage"],
+  #drillBody.is-flash-good > [class$="-stage"] { animation: none; }
+}
+html[data-theme="dark"] #drillBody.is-flash-good::after {
+  background: radial-gradient(120% 80% at 50% 42%, rgba(52, 209, 138, 0.2), rgba(52, 209, 138, 0) 70%);
+}
+html[data-theme="dark"] #drillBody.is-flash-bad::after {
+  background: radial-gradient(120% 80% at 50% 42%, rgba(255, 125, 100, 0.22), rgba(255, 125, 100, 0) 70%);
+}
+
+
+/* ---------- 2.3 · 训练面板随练习强调色 ---------- */
+#drillRoot .drill-track span { background: var(--accent, var(--indigo)); }
+#drillRoot .drill-track { background: color-mix(in srgb, var(--accent, #5b5ce2) 12%, transparent); }
+#drillRoot .drill-sheet { box-shadow: 0 50px 120px -40px rgba(8, 9, 16, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.5) inset; }
+#drillRoot .round-btn:hover { color: var(--accent, var(--ink)); }
+#drillBody .stage-status strong { color: var(--accent, var(--ink)); }
+#drillRoot .drill-sheet::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: 3px;
+  background: linear-gradient(90deg, var(--accent, var(--indigo)), transparent 72%);
+  opacity: 0.55; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) { #drillRoot .drill-sheet::before { opacity: 0.4; } }
+
+
+/* ---------- 2.4 · 训练头部图标 ---------- */
+.drill-kicker-icon {
+  display: inline-grid; place-items: center;
+  width: 20px; height: 20px; border-radius: 7px; flex: none;
+  background: color-mix(in srgb, var(--accent, #5b5ce2) 13%, transparent);
+  color: var(--accent, var(--indigo));
+  align-self: center;
+}
+.drill-kicker-icon svg {
+  width: 12px; height: 12px;
+  fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.drill-kicker { align-items: center; }
+@media (max-width: 900px) {
+  .drill-kicker-icon { width: 18px; height: 18px; border-radius: 6px; }
+  .drill-kicker-icon svg { width: 11px; height: 11px; }
+}
+
+
+/* ---------- 2.5 · 结果页与上次对比 ---------- */
+.result-delta {
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-top: 7px; padding: 3px 9px; border-radius: 99px;
+  font-size: 10.5px; font-weight: 560; letter-spacing: 0.01em;
+}
+.result-delta svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.result-delta.is-up { background: rgba(52, 209, 138, 0.14); color: #12805a; }
+.result-delta.is-down { background: rgba(255, 125, 100, 0.14); color: #b8422d; }
+.result-delta.is-flat { background: var(--tint, #f2f2f7); color: var(--ink-3); }
+.result-score { display: flex; align-items: baseline; justify-content: center; gap: 4px; }
+html[data-theme="dark"] .result-delta.is-up { background: rgba(52, 209, 138, 0.18); color: #6ee7b7; }
+html[data-theme="dark"] .result-delta.is-down { background: rgba(255, 125, 100, 0.18); color: #ff9e8c; }
+html[data-theme="dark"] .result-delta.is-flat { background: rgba(255, 255, 255, 0.08); }
+
+
+/* ---------- 2.6 · 介绍页与卡片里的新图标尺寸 ---------- */
+.game-intro .intro-glyph .glyph .g-ico { width: 58px; height: 58px; stroke-width: 1.5; }
+.game-intro .intro-glyph .glyph .g-num { min-width: 30px; height: 34px; font-size: 15px; }
+.game-intro .intro-glyph .glyph .g-line { font-size: 12.5px; padding: 6px 10px; }
+.game-intro .intro-glyph .glyph-position { padding: 26px 68px; gap: 6px; }
+.game-intro .intro-glyph .glyph-position i { width: 11px; height: 11px; }
+
+.module .glyph .g-ico { width: 40px; height: 40px; }
+.module .glyph .g-num { min-width: 22px; height: 26px; font-size: 12px; }
+.module .glyph .g-line { font-size: 10.5px; padding: 4px 8px; }
+
+@media (max-width: 900px) {
+  .game-intro .intro-glyph .glyph .g-ico { width: 50px; height: 50px; }
+  .module .glyph .g-ico { width: 34px; height: 34px; }
+}
+
+
 </style>
 </head>
 <body>
@@ -4090,6 +4292,28 @@ html[data-theme="dark"] .game-intro .intro-glyph { box-shadow: inset 0 0 0 1px r
   const icon = ui.icon;
 
   let current = null;
+
+  // 舞台级反馈：命中/失误时给整个练习区一个轻微的整体回馈
+  function stageFlash(kind) {
+    const body = document.getElementById('drillBody');
+    if (!body) return;
+    const cls = kind === 'good' ? 'is-flash-good' : 'is-flash-bad';
+    body.classList.remove('is-flash-good', 'is-flash-bad');
+    // 强制重排，保证连续两次同向反馈也能重放动画
+    void body.offsetWidth;
+    body.classList.add(cls);
+    setTimeout(() => body.classList.remove(cls), 520);
+  }
+  if (ui && ui.sound) {
+    const rawCorrect = ui.sound.correct;
+    const rawWrong = ui.sound.wrong;
+    if (typeof rawCorrect === 'function') {
+      ui.sound.correct = function () { stageFlash('good'); return rawCorrect.apply(ui.sound, arguments); };
+    }
+    if (typeof rawWrong === 'function') {
+      ui.sound.wrong = function () { stageFlash('bad'); return rawWrong.apply(ui.sound, arguments); };
+    }
+  }
 
   function shuffle(list) {
     const a = list.slice();
@@ -7248,12 +7472,25 @@ html[data-theme="dark"] .game-intro .intro-glyph { box-shadow: inset 0 0 0 1px r
                 '<button class="btn btn-quiet" type="button" id="statsGame">查看数据</button>';
     }
     const metrics = details.slice(0, 3).map((d) => '<div class="result-metric"><span>' + esc(d.label) + '</span><b>' + esc(d.value) + '</b></div>').join('');
+    const tier = score >= 85 ? 'great' : (score >= 65 ? 'good' : (score >= 40 ? 'ok' : 'low'));
+    // 与同练习的上一次成绩比较，给一个方向感
+    let delta = '';
+    try {
+      const same = Yike.store.state.sessions.filter((s) => s.type === type);
+      if (same.length >= 2) {
+        const diff = score - (same[1].score || 0);
+        if (diff > 0) delta = '<span class="result-delta is-up">' + icon('i-arrow-up') + '比上次多 ' + diff + ' 分</span>';
+        else if (diff < 0) delta = '<span class="result-delta is-down">' + icon('i-arrow-down') + '比上次少 ' + Math.abs(diff) + ' 分</span>';
+        else delta = '<span class="result-delta is-flat">与上次持平</span>';
+      }
+    } catch (e) { delta = ''; }
     $('#drillBody').innerHTML =
-      '<div class="result-screen" style="--accent:' + ex.accent + ';--tint:' + ex.tint + '">' +
+      '<div class="result-screen" data-tier="' + tier + '" style="--accent:' + ex.accent + ';--tint:' + ex.tint + '">' +
         '<div class="result-badge">' + icon(ex.icon) + '</div>' +
         '<span class="result-kicker">' + esc(ex.name) + ' · ' + esc(ex.tag) + '</span>' +
         '<h2>' + esc(line.title) + '</h2>' +
         '<div class="result-score"><strong>' + score + '</strong><span>/ 100</span></div>' +
+        delta +
         (isBest ? '<span class="result-new">' + icon('i-sparkle') + (first ? '首次记录' : '新的个人最佳') + '</span>' : '') +
         '<div class="result-metrics">' + metrics + '</div>' +
         '<p class="result-copy">' + esc(line.copy) + '</p>' +
@@ -7387,8 +7624,20 @@ html[data-theme="dark"] .game-intro .intro-glyph { box-shadow: inset 0 0 0 1px r
     const root = $('#drillRoot');
     const prevFocus = document.activeElement;
     root.hidden = false;
+    // 让训练面板整体跟随当前练习的强调色
+    root.style.setProperty('--accent', ex.accent);
+    root.style.setProperty('--tint', ex.tint);
     document.body.classList.add('drilling');
     $('#drillTitle').textContent = ex.name;
+    const kicker = $('.drill-kicker');
+    if (kicker && !$('#drillKickerIcon')) {
+      const badge = document.createElement('span');
+      badge.id = 'drillKickerIcon';
+      badge.className = 'drill-kicker-icon';
+      kicker.insertBefore(badge, kicker.firstChild);
+    }
+    const kickerIcon = $('#drillKickerIcon');
+    if (kickerIcon) kickerIcon.innerHTML = icon(ex.icon);
     setHeader('', 0);
     ui.syncLock();
     ui.sound.setEnabled(Yike.store.state.settings.sound);

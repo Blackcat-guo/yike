@@ -9,6 +9,28 @@
 
   let current = null;
 
+  // 舞台级反馈：命中/失误时给整个练习区一个轻微的整体回馈
+  function stageFlash(kind) {
+    const body = document.getElementById('drillBody');
+    if (!body) return;
+    const cls = kind === 'good' ? 'is-flash-good' : 'is-flash-bad';
+    body.classList.remove('is-flash-good', 'is-flash-bad');
+    // 强制重排，保证连续两次同向反馈也能重放动画
+    void body.offsetWidth;
+    body.classList.add(cls);
+    setTimeout(() => body.classList.remove(cls), 520);
+  }
+  if (ui && ui.sound) {
+    const rawCorrect = ui.sound.correct;
+    const rawWrong = ui.sound.wrong;
+    if (typeof rawCorrect === 'function') {
+      ui.sound.correct = function () { stageFlash('good'); return rawCorrect.apply(ui.sound, arguments); };
+    }
+    if (typeof rawWrong === 'function') {
+      ui.sound.wrong = function () { stageFlash('bad'); return rawWrong.apply(ui.sound, arguments); };
+    }
+  }
+
   function shuffle(list) {
     const a = list.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -3166,12 +3188,25 @@
                 '<button class="btn btn-quiet" type="button" id="statsGame">查看数据</button>';
     }
     const metrics = details.slice(0, 3).map((d) => '<div class="result-metric"><span>' + esc(d.label) + '</span><b>' + esc(d.value) + '</b></div>').join('');
+    const tier = score >= 85 ? 'great' : (score >= 65 ? 'good' : (score >= 40 ? 'ok' : 'low'));
+    // 与同练习的上一次成绩比较，给一个方向感
+    let delta = '';
+    try {
+      const same = Yike.store.state.sessions.filter((s) => s.type === type);
+      if (same.length >= 2) {
+        const diff = score - (same[1].score || 0);
+        if (diff > 0) delta = '<span class="result-delta is-up">' + icon('i-arrow-up') + '比上次多 ' + diff + ' 分</span>';
+        else if (diff < 0) delta = '<span class="result-delta is-down">' + icon('i-arrow-down') + '比上次少 ' + Math.abs(diff) + ' 分</span>';
+        else delta = '<span class="result-delta is-flat">与上次持平</span>';
+      }
+    } catch (e) { delta = ''; }
     $('#drillBody').innerHTML =
-      '<div class="result-screen" style="--accent:' + ex.accent + ';--tint:' + ex.tint + '">' +
+      '<div class="result-screen" data-tier="' + tier + '" style="--accent:' + ex.accent + ';--tint:' + ex.tint + '">' +
         '<div class="result-badge">' + icon(ex.icon) + '</div>' +
         '<span class="result-kicker">' + esc(ex.name) + ' · ' + esc(ex.tag) + '</span>' +
         '<h2>' + esc(line.title) + '</h2>' +
         '<div class="result-score"><strong>' + score + '</strong><span>/ 100</span></div>' +
+        delta +
         (isBest ? '<span class="result-new">' + icon('i-sparkle') + (first ? '首次记录' : '新的个人最佳') + '</span>' : '') +
         '<div class="result-metrics">' + metrics + '</div>' +
         '<p class="result-copy">' + esc(line.copy) + '</p>' +
@@ -3305,8 +3340,20 @@
     const root = $('#drillRoot');
     const prevFocus = document.activeElement;
     root.hidden = false;
+    // 让训练面板整体跟随当前练习的强调色
+    root.style.setProperty('--accent', ex.accent);
+    root.style.setProperty('--tint', ex.tint);
     document.body.classList.add('drilling');
     $('#drillTitle').textContent = ex.name;
+    const kicker = $('.drill-kicker');
+    if (kicker && !$('#drillKickerIcon')) {
+      const badge = document.createElement('span');
+      badge.id = 'drillKickerIcon';
+      badge.className = 'drill-kicker-icon';
+      kicker.insertBefore(badge, kicker.firstChild);
+    }
+    const kickerIcon = $('#drillKickerIcon');
+    if (kickerIcon) kickerIcon.innerHTML = icon(ex.icon);
     setHeader('', 0);
     ui.syncLock();
     ui.sound.setEnabled(Yike.store.state.settings.sound);
